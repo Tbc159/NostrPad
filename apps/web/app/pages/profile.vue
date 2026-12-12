@@ -109,38 +109,44 @@ watch(
   },
 )
 
-function componi(): void {
+/** The profile these fields make; the empty ones are not written. */
+const input = computed(() => ({
+  // Other people's fields first: the ones below take precedence should a
+  // client happen to have used the same name with a different value.
+  ...campiEstranei.value,
+  name: nome.value.trim() || undefined,
+  display_name: nomeVisualizzato.value.trim() || undefined,
+  about: descrizione.value.trim() || undefined,
+  picture: immagine.value.trim() || undefined,
+  banner: copertina.value.trim() || undefined,
+  website: sito.value.trim() || undefined,
+  nip05: nip05.value.trim() || undefined,
+  lud16: lud16.value.trim() || undefined,
+  bot: bot.value || undefined,
+}))
+
+/** The event as it would go out now, for the preview under the form. */
+const anteprima = computed(() =>
+  bozza.prova(getKindDefinition(0), input.value, { aggiuntivi: tagExtraProfilo.value }),
+)
+
+function componi(): boolean {
   const definizione = getKindDefinition(0)
   if (!definizione) {
     bozza.errore.value = 'Kind 0?'
-    return
+    return false
   }
-
   // The empty fields are not written: the definition discards them, and a
   // field present but empty would be read as "set to nothing".
-  bozza.costruisci(
-    definizione,
-    {
-      // Other people's fields first: the ones below take precedence should a
-      // client happen to have used the same name with a different value.
-      ...campiEstranei.value,
-      name: nome.value.trim() || undefined,
-      display_name: nomeVisualizzato.value.trim() || undefined,
-      about: descrizione.value.trim() || undefined,
-      picture: immagine.value.trim() || undefined,
-      banner: copertina.value.trim() || undefined,
-      website: sito.value.trim() || undefined,
-      nip05: nip05.value.trim() || undefined,
-      lud16: lud16.value.trim() || undefined,
-      bot: bot.value || undefined,
-    },
-    { aggiuntivi: tagExtraProfilo.value },
-  )
+  return bozza.costruisci(definizione, input.value, { aggiuntivi: tagExtraProfilo.value })
 }
 
-const campi = [
+/** Laid out as in the mockup: names side by side, then the addresses in a row. */
+const campiNome = [
   { modello: 'nomeVisualizzato', chiave: 'displayName' },
   { modello: 'nome', chiave: 'name' },
+] as const
+const campiIndirizzi = [
   { modello: 'sito', chiave: 'website' },
   { modello: 'nip05', chiave: 'nip05' },
   { modello: 'lud16', chiave: 'lud16' },
@@ -170,89 +176,94 @@ const valori = { nome, nomeVisualizzato, sito, nip05, lud16 }
         <BaseAlert v-if="!esistente.caricamento.value && !daPubblicato" tono="avviso">
           {{ t('profile.nothingLoaded') }}
         </BaseAlert>
-        <BaseAlert v-if="identita.motivoNonFirmabile" tono="avviso">
-          {{ identita.motivoNonFirmabile }}
-        </BaseAlert>
 
         <div class="split">
-          <BaseCard>
-            <form class="flex flex-col gap-4" @submit.prevent="componi">
-              <BaseField
-                v-for="c in campi"
-                :key="c.modello"
-                v-slot="{ id, describedBy }"
-                :label="t(`profile.fields.${c.chiave}`)"
-                :info="t(`profile.fields.${c.chiave}Info`)"
-              >
-                <BaseInput :id="id" v-model="valori[c.modello].value" :described-by="describedBy" />
-              </BaseField>
+          <div class="flex min-w-0 flex-col gap-6">
+            <BaseCard>
+              <form class="flex flex-col gap-4" @submit.prevent>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <BaseField
+                    v-for="c in campiNome"
+                    :key="c.modello"
+                    v-slot="{ id, describedBy }"
+                    :label="t(`profile.fields.${c.chiave}`)"
+                    :info="t(`profile.fields.${c.chiave}Info`)"
+                  >
+                    <BaseInput
+                      :id="id"
+                      v-model="valori[c.modello].value"
+                      :described-by="describedBy"
+                    />
+                  </BaseField>
+                </div>
 
-              <BaseField v-slot="{ id, describedBy }" :label="t('profile.fields.about')">
-                <BaseTextarea
-                  :id="id"
-                  v-model="descrizione"
-                  :rows="4"
-                  :described-by="describedBy"
+                <BaseField v-slot="{ id, describedBy }" :label="t('profile.fields.about')">
+                  <BaseTextarea
+                    :id="id"
+                    v-model="descrizione"
+                    :rows="4"
+                    :described-by="describedBy"
+                  />
+                </BaseField>
+
+                <div class="grid gap-4 sm:grid-cols-3">
+                  <BaseField
+                    v-for="c in campiIndirizzi"
+                    :key="c.modello"
+                    v-slot="{ id, describedBy }"
+                    :label="t(`profile.fields.${c.chiave}`)"
+                    :info="t(`profile.fields.${c.chiave}Info`)"
+                  >
+                    <BaseInput
+                      :id="id"
+                      v-model="valori[c.modello].value"
+                      :described-by="describedBy"
+                    />
+                  </BaseField>
+                </div>
+
+                <label class="flex items-center gap-2">
+                  <input v-model="bot" type="checkbox" />
+                  {{ t('profile.bot') }}
+                </label>
+
+                <p class="text-sm text-[var(--testo-tenue)]">
+                  {{
+                    nomiCampiEstranei.length
+                      ? t('profile.otherFields', { list: nomiCampiEstranei.join(', ') })
+                      : t('profile.otherFieldsKept')
+                  }}
+                </p>
+
+                <EventTagAggiuntivi
+                  v-model="tagExtraProfilo"
+                  :nomi-del-form="nomiDelFormProfilo"
+                  :da-evento-esistente="daPubblicato"
                 />
-              </BaseField>
 
-              <label class="flex items-center gap-2">
-                <input v-model="bot" type="checkbox" />
-                {{ t('profile.bot') }}
-              </label>
+                <ClientOnly>
+                  <EventPreview
+                    :template="bozza.firmato.value ? bozza.template.value : anteprima"
+                    :firmato="bozza.firmato.value"
+                    chiuso
+                  />
+                </ClientOnly>
 
-              <EventTagAggiuntivi
-                v-model="tagExtraProfilo"
-                :nomi-del-form="nomiDelFormProfilo"
-                :da-evento-esistente="daPubblicato"
-              />
-
-              <!--
-                Other clients' JSON fields are not edited from here: a value can
-                be an object, and a JSON editor in the middle of the profile
-                would be an invitation to break it. We say that they are there
-                and that they stay — which is what matters to know.
-              -->
-              <p v-if="nomiCampiEstranei.length" class="text-sm text-[var(--testo-tenue)]">
-                {{ t('profile.otherFields', { list: nomiCampiEstranei.join(', ') }) }}
-              </p>
-
-              <BaseAlert tono="info">{{ t('profile.replaces') }}</BaseAlert>
-
-              <div class="flex flex-wrap gap-2">
-                <BaseButton type="submit" variant="primario">
-                  {{ t('compose.compose') }}
-                </BaseButton>
-                <BaseButton
-                  v-if="bozza.template.value && !bozza.pubblicato.value"
-                  variant="primario"
-                  :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
-                  :disabled="!identita.puoFirmare"
-                  @click="bozza.firmaEPubblica()"
-                >
-                  {{ bozza.firmato.value ? t('compose.publish') : t('compose.signAndPublish') }}
-                </BaseButton>
-                <BaseButton
-                  variant="fantasma"
-                  :loading="esistente.caricamento.value"
-                  @click="carica"
-                >
-                  {{ t('profile.reload') }}
-                </BaseButton>
-              </div>
-
-              <EventPreview
-                v-if="bozza.template.value"
-                :template="bozza.template.value"
-                :firmato="bozza.firmato.value"
-              />
-              <PublishProgress :invio="bozza.invio" />
-              <BaseAlert v-if="bozza.errore.value" tono="pericolo">
-                {{ bozza.errore.value }}
-              </BaseAlert>
-              <PublishResult v-if="bozza.invio.esito.value" :esito="bozza.invio.esito.value" />
-            </form>
-          </BaseCard>
+                <PublishBar :bozza="bozza" :componi="componi" @restart="bozza.azzera()">
+                  <BaseButton
+                    variant="fantasma"
+                    :loading="esistente.caricamento.value"
+                    @click="carica"
+                  >
+                    {{ t('profile.reload') }}
+                  </BaseButton>
+                </PublishBar>
+              </form>
+            </BaseCard>
+            <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
+              <PublishResult :esito="bozza.invio.esito.value" />
+            </BaseCard>
+          </div>
 
           <div class="flex flex-col gap-6">
             <BaseCard>

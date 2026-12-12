@@ -1347,7 +1347,8 @@
     "podcast": {
       "title": "Your podcast",
       "text": "The show card, feed and episodes are in the Podcast section."
-    }
+    },
+    "otherFieldsKept": "Fields set by other apps are kept as they are."
   },
   "identity": {
     "signInFirst": "Sign in first.",

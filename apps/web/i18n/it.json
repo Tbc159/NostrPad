@@ -1347,7 +1347,8 @@
     "podcast": {
       "title": "Il tuo podcast",
       "text": "Scheda, feed ed episodi sono nella sezione Podcast."
-    }
+    },
+    "otherFieldsKept": "I campi messi da altre app restano come sono."
   },
   "identity": {
     "signInFirst": "Devi prima accedere.",
