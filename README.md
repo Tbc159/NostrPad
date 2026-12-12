@@ -56,7 +56,7 @@ and publishing is blocked if an episode would disappear. See
 
 Shown in the interface, not usable yet:
 
-- **Signing through another identity** (NIP-46 delegation, the signing desk).
+- **Signing through another identity** (delegation and the signing desk). Signing in with your own remote signer — Amber, a bunker — already works.
 - **The external service**: audio processing (silence removal, loudness),
   automatic import of content already published as a podcast, managed feed
   domains. Where it would help, NostrPad asks you to do the step by hand

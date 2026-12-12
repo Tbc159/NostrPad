@@ -57,8 +57,8 @@
     "extensionHint": "Consigliato. La chiave resta nell’estensione; NostrPad le chiede di firmare.",
     "noExtension": "Nessuna estensione trovata. Installane una (Alby, nos2x) e ricarica la pagina.",
     "connectExtension": "Collega l’estensione",
-    "remote": "Firmatario remoto (NIP-46)",
-    "remoteHint": "Un indirizzo bunker, o un codice nostrconnect per l’app che firma.",
+    "remote": "Firmatario remoto (Amber, bunker)",
+    "remoteHint": "La tua chiave resta sul telefono o nel tuo bunker: ogni firma si approva lì.",
     "nsec": "La tua nsec, con una password",
     "nsecHint": "Importa la tua chiave privata. Resta cifrata solo in questo browser.",
     "privateKey": "Chiave privata",
@@ -75,7 +75,16 @@
     "passwordsDiffer": "Le due password non coincidono.",
     "passwordTooShort": "La password deve avere almeno 8 caratteri.",
     "noKey": "Non hai ancora una chiave?",
-    "createOne": "Creane una"
+    "createOne": "Creane una",
+    "qrLabel": "QR code per collegare un firmatario remoto",
+    "qrHow": "Inquadra questo codice con Amber (o un altro firmatario NIP-46) e approva il collegamento. Da questo telefono, apri direttamente l’app di firma.",
+    "qrWaiting": "In attesa del firmatario…",
+    "openSigner": "Apri l’app di firma",
+    "copyCode": "Copia il codice",
+    "newCode": "Mostra un nuovo codice",
+    "bunker": "Oppure incolla un indirizzo bunker",
+    "bunkerAddress": "Indirizzo bunker",
+    "connectBunker": "Collega"
   },
   "gate": {
     "title": "Accedi per continuare",
@@ -117,7 +126,7 @@
       }
     },
     "soon": {
-      "delegated": "Firma delegata e firmatari remoti (NIP-46)",
+      "delegated": "Firma delegata: un’altra identità firma per te",
       "domains": "Domini gestiti per il feed",
       "lightning": "Pagamenti Lightning, value for value",
       "imageEditing": "Modifica delle immagini prima del caricamento"
@@ -467,7 +476,8 @@
       "modes": {
         "nip07": "Estensione del browser (NIP-07)",
         "locale": "Chiave privata salvata in questo browser",
-        "readonly": "Sola lettura"
+        "readonly": "Sola lettura",
+        "nip46": "Firmatario remoto (NIP-46)"
       }
     },
     "strategy": {
@@ -1364,7 +1374,8 @@
     "noNip44": "La tua estensione non espone la cifratura NIP-44, che serve alle bozze. Le bozze restano salvate in questo browser.",
     "noCipher": "Cifratura non disponibile in questa modalità.",
     "locked": "Chiave bloccata: serve la password per firmare.",
-    "cannotSign": "Firma non disponibile in questa modalità."
+    "cannotSign": "Firma non disponibile in questa modalità.",
+    "remoteGone": "Il firmatario remoto non è collegato: accedi di nuovo."
   },
   "blossom": {
     "needSigner": "Serve un’identità che possa firmare: Blossom autorizza il caricamento con un evento firmato.",

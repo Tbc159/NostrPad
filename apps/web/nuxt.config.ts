@@ -160,6 +160,13 @@ export default defineNuxtConfig({
        */
       nsiteGateway: 'https://nsite.run',
       nsiteRelay: 'wss://nsite.run',
+
+      /*
+       * Where a remote signer (NIP-46: Amber, a bunker) answers the QR code.
+       * The relays travel inside the `nostrconnect://` address, so any relay
+       * both sides can reach will do; these two are widely used for it.
+       */
+      nip46Relays: 'wss://relay.nsec.app,wss://nos.lol',
     },
   },
 })

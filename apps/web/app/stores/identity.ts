@@ -7,6 +7,7 @@ import {
   selfCipher,
   publicKeyFrom,
   perLaFirma,
+  riprendiSessioneRemota,
   signWithSecretKey,
   toNpub,
   wipeSecretKey,
@@ -14,16 +15,20 @@ import {
   type EventTemplate,
   type NostrEvent,
   type SecretKey,
+  type SessioneRemota,
 } from '@nmc/nostr-core'
 import { defineStore } from 'pinia'
 
 /**
  * The user's identity and the signing of the events.
  *
- * Three modes, in decreasing order of security:
+ * Four modes, in decreasing order of security:
  *
  *   - `nip07`     a browser extension. The key never enters our code: we pass
  *                 it the event and it comes back signed.
+ *   - `nip46`     a remote signer — Amber on a phone, a bunker — reached
+ *                 over relays. The key stays on the other device; only the
+ *                 session, which can just ask, is kept here.
  *   - `readonly`  an npub alone. Everything can be read, nothing published.
  *   - `locale`    a private key pasted by the user. NIP-49-encrypted before
  *                 being written, but it remains the most exposed mode: anyone
@@ -37,18 +42,29 @@ import { defineStore } from 'pinia'
  */
 
 let chiaveInMemoria: SecretKey | null = null
+/**
+ * The connected remote signer (NIP-46), outside the reactive state for the
+ * same reason as the key: its session is a credential.
+ */
+let sessioneRemota: SessioneRemota | null = null
 
 const CHIAVE_STORAGE = 'nmc.identita'
 /** Every identity used in this browser, the active one included. */
 const CHIAVE_SALVATE = 'nmc.identita-salvate'
 
-export type ModoAccesso = 'nip07' | 'locale' | 'readonly'
+export type ModoAccesso = 'nip07' | 'nip46' | 'locale' | 'readonly'
 
 interface IdentitaPersistita {
   modo: ModoAccesso
   pubkey: string
   /** For the `locale` mode alone: the NIP-49-encrypted key. Never the plain one. */
   chiaveCifrata?: string
+  /**
+   * For the `nip46` mode alone: the session with the remote signer
+   * (`nbunksec`). Not the user's key — it can only *ask* the signer, which
+   * approves each signature — but a credential all the same.
+   */
+  sessione?: string
 }
 
 /**
@@ -106,7 +122,8 @@ function leggiSalvate(): IdentitaSalvata[] {
     return Array.isArray(dati)
       ? dati.filter(
           (d): d is IdentitaSalvata =>
-            typeof d?.pubkey === 'string' && ['nip07', 'locale', 'readonly'].includes(d?.modo),
+            typeof d?.pubkey === 'string' &&
+            ['nip07', 'nip46', 'locale', 'readonly'].includes(d?.modo),
         )
       : []
   } catch {
@@ -135,7 +152,10 @@ function scriviPersistito(dati: IdentitaPersistita | null): void {
 
 export const useIdentity = defineStore('identity', () => {
   const { t } = useI18n()
+  const pool = import.meta.client ? useRelayPool() : null
   const modo = ref<ModoAccesso | null>(null)
+  /** For the `nip46` mode: the saved session, to reconnect lazily at the first signature. */
+  let sessioneSalvata: string | null = null
   const pubkey = ref<string | null>(null)
   /** For the local mode alone: there is an encrypted key to unlock. */
   const chiaveCifrata = ref<string | null>(null)
@@ -158,15 +178,36 @@ export const useIdentity = defineStore('identity', () => {
   /** Activates an identity, closing the previous one's key first. */
   function attiva(voce: IdentitaPersistita, sbloccata: boolean): void {
     blocca()
+    chiudiRemota()
     modo.value = voce.modo
     pubkey.value = voce.pubkey
     chiaveCifrata.value = voce.chiaveCifrata ?? null
+    sessioneSalvata = voce.sessione ?? null
     sbloccato.value = sbloccata
     scriviPersistito({
       modo: voce.modo,
       pubkey: voce.pubkey,
       ...(voce.chiaveCifrata ? { chiaveCifrata: voce.chiaveCifrata } : {}),
+      ...(voce.sessione ? { sessione: voce.sessione } : {}),
     })
+  }
+
+  /** Closes the connection to a remote signer, if one is open. */
+  function chiudiRemota(): void {
+    void sessioneRemota?.chiudi().catch(() => {})
+    sessioneRemota = null
+  }
+
+  /** The remote signer, reconnected from the saved session when needed. */
+  function remota(): SessioneRemota {
+    if (sessioneRemota) return sessioneRemota
+    if (!sessioneSalvata || !pubkey.value || !pool) throw new Error(t('identity.remoteGone'))
+    sessioneRemota = riprendiSessioneRemota({
+      pool,
+      sessione: sessioneSalvata,
+      autore: pubkey.value,
+    })
+    return sessioneRemota
   }
 
   const autenticato = computed(() => pubkey.value !== null)
@@ -179,7 +220,9 @@ export const useIdentity = defineStore('identity', () => {
    * be filled in and published without leaving the page — leaving it is what
    * used to lose the work.
    */
-  const puoFirmare = computed(() => modo.value === 'nip07' || modo.value === 'locale')
+  const puoFirmare = computed(
+    () => modo.value === 'nip07' || modo.value === 'nip46' || modo.value === 'locale',
+  )
 
   /** A local key saved here but not unlocked yet: its password will be asked. */
   const bloccata = computed(() => modo.value === 'locale' && !sbloccato.value)
@@ -240,8 +283,9 @@ export const useIdentity = defineStore('identity', () => {
     modo.value = salvato.modo
     pubkey.value = salvato.pubkey
     chiaveCifrata.value = salvato.chiaveCifrata ?? null
+    sessioneSalvata = salvato.sessione ?? null
     // The local key stays locked: the password is never remembered.
-    sbloccato.value = salvato.modo === 'nip07'
+    sbloccato.value = salvato.modo === 'nip07' || salvato.modo === 'nip46'
     // An identity from before the list existed joins it.
     if (!salvate.value.some((s) => s.pubkey === salvato.pubkey)) ricorda(salvato)
   }
@@ -253,6 +297,18 @@ export const useIdentity = defineStore('identity', () => {
     const pk = await window.nostr.getPublicKey()
     attiva({ modo: 'nip07', pubkey: pk }, true)
     ricorda({ modo: 'nip07', pubkey: pk })
+  }
+
+  /**
+   * Logging in with a remote signer, once it has answered (QR code or bunker
+   * address): its session is kept, so the next page load reconnects without
+   * scanning again.
+   */
+  function accediConFirmatarioRemoto(s: SessioneRemota): void {
+    const voce: IdentitaPersistita = { modo: 'nip46', pubkey: s.autore, sessione: s.sessione() }
+    attiva(voce, true)
+    sessioneRemota = s
+    ricorda(voce)
   }
 
   function accediSolaLettura(input: string): void {
@@ -301,7 +357,7 @@ export const useIdentity = defineStore('identity', () => {
         throw new Error(t('identity.extensionOtherKey'))
       }
     }
-    attiva(voce, voce.modo === 'nip07')
+    attiva(voce, voce.modo === 'nip07' || voce.modo === 'nip46')
   }
 
   /** Forgets a saved identity; forgetting the active one logs out of it. */
@@ -358,6 +414,8 @@ export const useIdentity = defineStore('identity', () => {
   function esci(): void {
     const uscente = pubkey.value
     blocca()
+    chiudiRemota()
+    sessioneSalvata = null
     modo.value = null
     pubkey.value = null
     chiaveCifrata.value = null
@@ -389,6 +447,16 @@ export const useIdentity = defineStore('identity', () => {
 
     if (modo.value === 'locale' && sbloccato.value && chiaveInMemoria) {
       return selfCipher(chiaveInMemoria)
+    }
+
+    // The remote signer encrypts to its own key: each operation is a request
+    // it may ask the user to approve.
+    if (modo.value === 'nip46' && pubkey.value) {
+      const pk = pubkey.value
+      return {
+        encrypt: (testo) => remota().nip44.encrypt(pk, testo),
+        decrypt: (cifrato) => remota().nip44.decrypt(pk, cifrato),
+      }
     }
 
     return null
@@ -428,6 +496,12 @@ export const useIdentity = defineStore('identity', () => {
       return window.nostr.signEvent(piano)
     }
 
+    if (modo.value === 'nip46') {
+      // The phone or the bunker approves; the event comes back signed by the
+      // user's key, which never reaches this page.
+      return remota().firma(piano)
+    }
+
     if (modo.value === 'locale') {
       if (!chiaveInMemoria && !(await assicuraSblocco())) {
         throw new Error(t('identity.locked'))
@@ -457,6 +531,7 @@ export const useIdentity = defineStore('identity', () => {
     rilevaEstensione,
     ripristina,
     accediConEstensione,
+    accediConFirmatarioRemoto,
     accediConChiave,
     accediSolaLettura,
     salvate,

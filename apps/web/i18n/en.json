@@ -57,8 +57,8 @@
     "extensionHint": "Recommended. The key stays in the extension; NostrPad asks it to sign.",
     "noExtension": "No extension found. Install one (Alby, nos2x) and reload the page.",
     "connectExtension": "Connect the extension",
-    "remote": "Remote signer (NIP-46)",
-    "remoteHint": "A bunker address, or a nostrconnect code for your signer app.",
+    "remote": "Remote signer (Amber, bunker)",
+    "remoteHint": "Your key stays on your phone or in your bunker: every signature is approved there.",
     "nsec": "Your nsec, with a password",
     "nsecHint": "Import your private key. It is stored encrypted in this browser only.",
     "privateKey": "Private key",
@@ -75,7 +75,16 @@
     "passwordsDiffer": "The two passwords are different.",
     "passwordTooShort": "The password needs at least 8 characters.",
     "noKey": "No key yet?",
-    "createOne": "Create one"
+    "createOne": "Create one",
+    "qrLabel": "QR code to connect a remote signer",
+    "qrHow": "Scan this code with Amber (or another NIP-46 signer) and approve the connection. On this phone, open the signer app directly.",
+    "qrWaiting": "Waiting for the signer…",
+    "openSigner": "Open the signer app",
+    "copyCode": "Copy the code",
+    "newCode": "Show a new code",
+    "bunker": "Or paste a bunker address",
+    "bunkerAddress": "Bunker address",
+    "connectBunker": "Connect"
   },
   "gate": {
     "title": "Sign in to continue",
@@ -117,7 +126,7 @@
       }
     },
     "soon": {
-      "delegated": "Delegated signing and remote signers (NIP-46)",
+      "delegated": "Delegated signing: another identity signs for you",
       "domains": "Managed feed domains",
       "lightning": "Lightning payments, value for value",
       "imageEditing": "Image editing before upload"
@@ -467,7 +476,8 @@
       "modes": {
         "nip07": "Browser extension (NIP-07)",
         "locale": "Private key saved in this browser",
-        "readonly": "Read only"
+        "readonly": "Read only",
+        "nip46": "Remote signer (NIP-46)"
       }
     },
     "strategy": {
@@ -1364,7 +1374,8 @@
     "noNip44": "Your extension does not offer NIP-44 encryption, which the drafts need. The drafts stay saved in this browser.",
     "noCipher": "Encryption is not available in this mode.",
     "locked": "Key locked: its password is needed to sign.",
-    "cannotSign": "Signing is not available in this mode."
+    "cannotSign": "Signing is not available in this mode.",
+    "remoteGone": "The remote signer is not connected: sign in again."
   },
   "blossom": {
     "needSigner": "An identity that can sign is needed: Blossom authorises an upload with a signed event.",
