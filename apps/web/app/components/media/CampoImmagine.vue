@@ -27,8 +27,12 @@ withDefaults(
     label: string
     hint?: string
     required?: boolean
+    /** The frame's shape, as CSS `aspect-ratio`: «16/9» for a cover, «1» for a picture. */
+    proporzione?: string
+    /** The suggested size, written in the empty frame: «1600 × 900». */
+    misura?: string
   }>(),
-  { hint: undefined, required: false },
+  { hint: undefined, required: false, proporzione: '16/9', misura: '' },
 )
 
 const url = defineModel<string>({ default: '' })
@@ -130,40 +134,53 @@ const pesoLeggibile = (byte: number | undefined): string =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <BaseField v-slot="{ id, describedBy }" :label="label" :hint="hint" :required="required">
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="upload" :class="!puoCaricare || inCorso ? 'opacity-50' : 'cursor-pointer'">
-          <AppIcon name="media" :size="18" />
-          {{ inCorso ? t('image.uploading') : t('image.uploadFile') }}
-          <input
-            type="file"
-            accept="image/*"
-            class="sr-only"
-            :disabled="!puoCaricare || inCorso"
-            @change="carica"
-          />
-        </label>
-        <BaseButton size="sm" :disabled="!identita.pubkey" @click="apriGalleria">
-          {{ t('image.fromMedia') }}
-        </BaseButton>
-      </div>
-      <div class="min-w-64">
-        <BaseInput
-          :id="id"
-          v-model="url"
-          :placeholder="t('image.urlPlaceholder')"
-          :described-by="describedBy"
-        />
-      </div>
+  <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-1">
+      <h3 class="text-lg font-semibold">
+        {{ label }}
+        <span v-if="required" class="text-[var(--pericolo)]" aria-hidden="true">*</span>
+      </h3>
+      <p v-if="hint" class="text-sm text-[var(--testo-tenue)]">{{ hint }}</p>
+    </div>
 
-      <div v-if="url.trim()" class="mt-1 flex flex-wrap items-center gap-3">
-        <img :src="url" alt="" class="h-24 w-40 rounded-xl border object-cover" />
-        <button type="button" class="text-sm text-[var(--link)] underline" @click="url = ''">
-          {{ t('image.remove') }}
-        </button>
-      </div>
-    </BaseField>
+    <!-- The frame: the image once there is one, the suggested size until then. -->
+    <div class="thumb" :style="{ aspectRatio: proporzione }">
+      <img v-if="url.trim()" :src="url" alt="" />
+      <span v-else>{{ misura }}</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="upload" :class="!puoCaricare || inCorso ? 'opacity-50' : 'cursor-pointer'">
+        {{ inCorso ? t('image.uploading') : t('image.uploadFile') }}
+        <input
+          type="file"
+          accept="image/*"
+          class="sr-only"
+          :disabled="!puoCaricare || inCorso"
+          @change="carica"
+        />
+      </label>
+      <BaseButton size="sm" :disabled="!identita.pubkey" @click="apriGalleria">
+        <AppIcon name="media" :size="18" />
+        {{ t('image.fromMedia') }}
+      </BaseButton>
+      <slot name="azioni" />
+      <button
+        v-if="url.trim()"
+        type="button"
+        class="text-sm text-[var(--link)] underline"
+        @click="url = ''"
+      >
+        {{ t('image.remove') }}
+      </button>
+    </div>
+
+    <BaseInput
+      v-model="url"
+      :aria-label="label"
+      :placeholder="t('image.urlPlaceholder')"
+      class="text-sm"
+    />
 
     <BaseAlert v-if="errore" tono="pericolo">{{ errore }}</BaseAlert>
 
@@ -245,5 +262,21 @@ const pesoLeggibile = (byte: number | undefined): string =>
 .upload:focus-within {
   outline: 2px solid var(--link);
   outline-offset: 2px;
+}
+.thumb {
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--link-tenue), var(--accento-tenue));
+  font-size: 12px;
+  color: var(--testo);
+}
+.thumb img {
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  margin: -10px;
+  object-fit: cover;
 }
 </style>

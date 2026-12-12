@@ -55,26 +55,46 @@ const nomiDelForm = ['d', 'title', 'summary', 'image', 'published_at', 't', 'cli
 const conservati = useTagConservati(nomiDelForm)
 const tagExtra = conservati.tags
 
-function componi(): void {
+/** The article these fields make, as the kind's definition takes it. */
+const input = computed(() => ({
+  content: contenuto.value,
+  identifier: identificatore.value,
+  title: titolo.value.trim(),
+  ...(sommario.value.trim() ? { summary: sommario.value.trim() } : {}),
+  ...(immagine.value.trim() ? { image: immagine.value.trim() } : {}),
+  ...(listaHashtag.value.length ? { hashtags: listaHashtag.value } : {}),
+  ...(primaPubblicazione.value !== null ? { publishedAt: primaPubblicazione.value } : {}),
+}))
+
+/** The event as it would go out now, for the preview under the form. */
+const anteprima = computed(() =>
+  titolo.value.trim()
+    ? bozza.prova(getKindDefinition(30023), input.value, { aggiuntivi: tagExtra.value })
+    : null,
+)
+
+function componi(): boolean {
   const definizione = getKindDefinition(30023)
   if (!definizione) {
     bozza.errore.value = t('articles.noKind')
-    return
+    return false
   }
+  return bozza.costruisci(definizione, input.value, { aggiuntivi: tagExtra.value })
+}
 
-  bozza.costruisci(
-    definizione,
-    {
-      content: contenuto.value,
-      identifier: identificatore.value,
-      title: titolo.value.trim(),
-      ...(sommario.value.trim() ? { summary: sommario.value.trim() } : {}),
-      ...(immagine.value.trim() ? { image: immagine.value.trim() } : {}),
-      ...(listaHashtag.value.length ? { hashtags: listaHashtag.value } : {}),
-      ...(primaPubblicazione.value !== null ? { publishedAt: primaPubblicazione.value } : {}),
-    },
-    { aggiuntivi: tagExtra.value },
-  )
+/** After a publication: an empty form for the next article. */
+function nuovo(): void {
+  titolo.value = ''
+  sommario.value = ''
+  immagine.value = ''
+  hashtag.value = ''
+  contenuto.value = ''
+  identificatore.value = ''
+  identificatoreManuale.value = false
+  primaPubblicazione.value = null
+  conservati.azzera()
+  bozza.azzera()
+  void navigateTo('/long-articles/new', { replace: true })
 }
 
 const salvato = ref(false)
@@ -116,18 +136,10 @@ async function salvaBozzaRemota(): Promise<void> {
     if (!definizione) return
     // The article's template is built but not signed: what is being saved is
     // work in progress, not a definitive event.
-    const template = definizione.build(
-      {
-        content: contenuto.value,
-        identifier: identificatore.value,
-        title: titolo.value.trim(),
-        ...(sommario.value.trim() ? { summary: sommario.value.trim() } : {}),
-        ...(immagine.value.trim() ? { image: immagine.value.trim() } : {}),
-        ...(listaHashtag.value.length ? { hashtags: listaHashtag.value } : {}),
-        ...(primaPubblicazione.value !== null ? { publishedAt: primaPubblicazione.value } : {}),
-      },
-      { pubkey: identita.pubkey ?? '', now: Math.floor(Date.now() / 1000) },
-    )
+    const template = definizione.build(input.value, {
+      pubkey: identita.pubkey ?? '',
+      now: Math.floor(Date.now() / 1000),
+    })
     await bozzeRemote.salva(identificatore.value, template)
   } catch (e) {
     bozza.errore.value = e instanceof Error ? e.message : String(e)
@@ -252,11 +264,11 @@ onMounted(() => {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-3xl font-bold tracking-tight">
-          {{ modifica ? t('articles.editTitle') : t('articles.write') }}
+          {{ modifica ? t('articles.editTitle') : t('articles.new') }}
         </h1>
         <p class="mt-1 text-[var(--testo-tenue)]">{{ t('articles.editorLead') }}</p>
       </div>
-      <BaseButton to="/long-articles" variant="fantasma">← {{ t('common.back') }}</BaseButton>
+      <BaseButton to="/long-articles">← {{ t('nav.longArticles') }}</BaseButton>
     </div>
 
     <ClientOnly>
@@ -267,200 +279,155 @@ onMounted(() => {
       <BaseAlert v-if="esistente.errore.value" tono="pericolo">
         {{ esistente.errore.value }}
       </BaseAlert>
-
-      <BaseAlert v-if="identita.motivoNonFirmabile" tono="avviso">
-        {{ identita.motivoNonFirmabile }}
-        <NuxtLink to="/settings" class="underline">{{ t('common.goToSettings') }}</NuxtLink>
-        · {{ t('articles.canStillWrite') }}
-      </BaseAlert>
-
-      <BaseCard
-        v-if="bozzeRemote.bozze.value.length"
-        :title="t('articles.encryptedDrafts')"
-        :subtitle="t('articles.encryptedDraftsHint')"
-      >
-        <ul class="flex flex-col gap-2">
-          <li
-            v-for="b in bozzeRemote.bozze.value"
-            :key="b.involucro"
-            class="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span class="flex-1 truncate">{{ b.titolo }}</span>
-            <span class="text-xs text-[var(--testo-tenue)]">
-              {{ tempoRelativo(new Date(b.aggiornataAl * 1000)) }}
-              <template v-if="b.scadenza">
-                · {{ t('articles.expires') }} {{ tempoRelativo(new Date(b.scadenza * 1000)) }}
-              </template>
-            </span>
-            <BaseButton
-              v-if="b.identificatore"
-              size="sm"
-              variant="fantasma"
-              @click="apriBozzaRemota(b.identificatore)"
-            >
-              {{ t('articles.open') }}
-            </BaseButton>
-            <BaseButton size="sm" variant="fantasma" @click="bozzeRemote.elimina(b)">
-              {{ t('articles.delete') }}
-            </BaseButton>
-          </li>
-        </ul>
-        <BaseAlert v-if="bozzeRemote.errore.value" tono="pericolo" class="mt-3">
-          {{ bozzeRemote.errore.value }}
-        </BaseAlert>
-      </BaseCard>
-
-      <BaseAlert v-else-if="bozzeRemote.senzaDestinazione.value" tono="info">
-        {{ t('articles.needDraftRelay') }}
-        <NuxtLink to="/settings" class="underline">{{ t('nav.settings') }}</NuxtLink>
-      </BaseAlert>
-
-      <BaseAlert v-else-if="!bozzeRemote.disponibili.value && identita.autenticato" tono="info">
-        {{ identita.bloccata ? t('unlock.forDrafts') : identita.motivoNonCifrabile }}
-        <BaseButton v-if="identita.bloccata" size="sm" class="ml-2" @click="unlock.ask()">
-          {{ t('settings.identity.unlock') }}
-        </BaseButton>
-      </BaseAlert>
-
-      <BaseCard v-if="bozzeLocali.bozze.value.length" :title="t('articles.localDrafts')">
-        <ul class="flex flex-col gap-2">
-          <li
-            v-for="b in bozzeLocali.bozze.value"
-            :key="b.identifier"
-            class="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span class="flex-1 truncate">{{ b.title || b.identifier }}</span>
-            <span class="text-xs text-[var(--testo-tenue)]">
-              {{ tempoRelativo(new Date(b.salvataAlle)) }}
-            </span>
-            <BaseButton size="sm" variant="fantasma" @click="apriBozza(b.identifier)">
-              {{ t('articles.open') }}
-            </BaseButton>
-            <BaseButton size="sm" variant="fantasma" @click="bozzeLocali.elimina(b.identifier)">
-              {{ t('articles.delete') }}
-            </BaseButton>
-          </li>
-        </ul>
-      </BaseCard>
     </ClientOnly>
 
-    <BaseCard>
-      <form class="flex flex-col gap-4" @submit.prevent="componi">
-        <BaseField v-slot="{ id, describedBy }" :label="t('articles.title')" required>
-          <BaseInput :id="id" v-model="titolo" :described-by="describedBy" />
-        </BaseField>
+    <div class="split">
+      <div class="flex min-w-0 flex-col gap-6">
+        <BaseCard>
+          <form class="flex flex-col gap-4" @submit.prevent>
+            <BaseField v-slot="{ id, describedBy }" :label="t('articles.title')" required>
+              <BaseInput :id="id" v-model="titolo" :described-by="describedBy" />
+            </BaseField>
 
-        <BaseField
-          v-slot="{ id, describedBy }"
-          :label="t('articles.identifier')"
-          :info="t('articles.identifierInfo')"
-        >
-          <BaseInput
-            :id="id"
-            v-model="identificatore"
-            :described-by="describedBy"
-            @input="identificatoreManuale = true"
+            <div class="grid gap-4 sm:grid-cols-2">
+              <BaseField
+                v-slot="{ id, describedBy }"
+                :label="t('articles.identifier')"
+                :info="t('articles.identifierInfo')"
+              >
+                <BaseInput
+                  :id="id"
+                  v-model="identificatore"
+                  :described-by="describedBy"
+                  @input="identificatoreManuale = true"
+                />
+              </BaseField>
+              <BaseField
+                v-slot="{ id, describedBy }"
+                label="Hashtag"
+                :info="t('articles.hashtagHint')"
+              >
+                <BaseInput
+                  :id="id"
+                  v-model="hashtag"
+                  placeholder="podcast, nostr"
+                  :described-by="describedBy"
+                />
+              </BaseField>
+            </div>
+
+            <BaseField
+              v-slot="{ id, describedBy }"
+              :label="t('articles.summary')"
+              :info="t('articles.summaryHint')"
+            >
+              <BaseInput :id="id" v-model="sommario" :described-by="describedBy" />
+            </BaseField>
+
+            <!--
+              The editor writes formatted and produces Markdown: the symbols need
+              not be known, but the source stays visible and editable from the
+              «Markdown» button. The HTML that appears in the area goes through
+              renderMarkdown, hence through DOMPurify: the sanitising is needed
+              here too, where NIP-23 forbids HTML, because that prohibition binds
+              the writer and not whoever reads back a text that may come from
+              another source.
+            -->
+            <EditorTesto v-model="contenuto" :righe="18" />
+
+            <p class="-mt-2 text-xs text-[var(--testo-tenue)]">
+              {{ t('articles.stats', { words: statistiche.parole, minutes: statistiche.minuti }) }}
+            </p>
+
+            <EventTagAggiuntivi
+              v-model="tagExtra"
+              :nomi-del-form="nomiDelForm"
+              :da-evento-esistente="modifica"
+            />
+
+            <ClientOnly>
+              <EventPreview
+                :template="bozza.firmato.value ? bozza.template.value : anteprima"
+                :firmato="bozza.firmato.value"
+                chiuso
+              />
+            </ClientOnly>
+
+            <PublishBar :bozza="bozza" :componi="componi" :disabled="!puoComporre" @restart="nuovo">
+              <BaseButton v-if="!bozza.pubblicato.value" @click="salvaBozza">
+                {{ salvato ? t('articles.draftSaved') : t('articles.saveLocal') }}
+              </BaseButton>
+            </PublishBar>
+
+            <ClientOnly>
+              <div v-if="!bozza.pubblicato.value" class="flex flex-wrap items-center gap-2">
+                <BaseButton
+                  size="sm"
+                  :loading="salvataggioRemoto || bozzeRemote.invio.inCorso.value"
+                  :disabled="!bozzeRemote.disponibili.value || bozzeRemote.senzaDestinazione.value"
+                  @click="salvaBozzaRemota"
+                >
+                  <AppIcon name="lock" :size="16" />
+                  {{ t('articles.saveEncrypted') }}
+                </BaseButton>
+                <span
+                  v-if="bozzeRemote.senzaDestinazione.value"
+                  class="text-sm text-[var(--testo-tenue)]"
+                >
+                  {{ t('articles.needDraftRelayShort') }}
+                  <NuxtLink to="/settings" class="underline">{{ t('nav.settings') }}</NuxtLink>
+                </span>
+                <span
+                  v-else-if="!bozzeRemote.disponibili.value && identita.autenticato"
+                  class="flex flex-wrap items-center gap-2 text-sm text-[var(--testo-tenue)]"
+                >
+                  {{ identita.bloccata ? t('unlock.forDrafts') : identita.motivoNonCifrabile }}
+                  <BaseButton v-if="identita.bloccata" size="sm" @click="unlock.ask()">
+                    {{ t('settings.identity.unlock') }}
+                  </BaseButton>
+                </span>
+              </div>
+              <BaseAlert v-if="bozzeRemote.errore.value" tono="pericolo">
+                {{ bozzeRemote.errore.value }}
+              </BaseAlert>
+            </ClientOnly>
+          </form>
+        </BaseCard>
+
+        <ClientOnly>
+          <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
+            <PublishResult :esito="bozza.invio.esito.value" />
+          </BaseCard>
+        </ClientOnly>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-6">
+        <BaseCard>
+          <MediaCampoImmagine
+            v-model="immagine"
+            :label="t('articles.cover')"
+            :hint="t('articles.coverHint')"
+            proporzione="16/9"
+            misura="1600 × 900"
           />
-        </BaseField>
-
-        <BaseField
-          v-slot="{ id, describedBy }"
-          :label="t('articles.summary')"
-          :hint="t('articles.summaryHint')"
-        >
-          <BaseTextarea :id="id" v-model="sommario" :rows="2" :described-by="describedBy" />
-        </BaseField>
-
-        <MediaCampoImmagine
-          v-model="immagine"
-          :label="t('articles.cover')"
-          :hint="t('articles.coverHint')"
-        />
-
-        <BaseField v-slot="{ id, describedBy }" label="Hashtag" :hint="t('articles.hashtagHint')">
-          <BaseInput :id="id" v-model="hashtag" :described-by="describedBy" />
-        </BaseField>
-
-        <EventTagAggiuntivi
-          v-model="tagExtra"
-          :nomi-del-form="nomiDelForm"
-          :da-evento-esistente="modifica"
-        />
-
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold">{{ t('articles.text') }}</span>
-          <span class="text-xs text-[var(--testo-tenue)]">{{ t('articles.asMarkdown') }}</span>
-        </div>
-
-        <!--
-          The editor writes formatted and produces Markdown: the symbols need
-          not be known, but the source stays visible and editable from the
-          «Markdown» button. The HTML that appears in the area goes through
-          renderMarkdown, hence through DOMPurify: the sanitising is needed
-          here too, where NIP-23 forbids HTML, because that prohibition binds
-          the writer and not whoever reads back a text that may come from
-          another source.
-        -->
-        <EditorTesto v-model="contenuto" :righe="18" />
-
-        <p class="text-xs text-[var(--testo-tenue)]">
-          {{ t('articles.stats', { words: statistiche.parole, minutes: statistiche.minuti }) }}
-        </p>
-
-        <div class="flex flex-wrap gap-2">
-          <BaseButton type="submit" variant="primario" :disabled="!puoComporre">
-            {{ t('compose.compose') }}
-          </BaseButton>
-          <BaseButton variant="secondario" @click="salvaBozza">
-            {{ salvato ? t('articles.draftSaved') : t('articles.saveLocal') }}
-          </BaseButton>
-          <ClientOnly>
-            <BaseButton
-              variant="secondario"
-              :loading="salvataggioRemoto || bozzeRemote.invio.inCorso.value"
-              :disabled="!bozzeRemote.disponibili.value || bozzeRemote.senzaDestinazione.value"
-              :title="
-                bozzeRemote.senzaDestinazione.value
-                  ? t('articles.needDraftRelayShort')
-                  : (identita.motivoNonCifrabile ?? undefined)
-              "
-              @click="salvaBozzaRemota"
-            >
-              {{ t('articles.saveEncrypted') }}
-            </BaseButton>
-          </ClientOnly>
-          <ClientOnly>
-            <BaseButton
-              v-if="bozza.template.value && !bozza.pubblicato.value"
-              variant="primario"
-              :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
-              :disabled="!identita.puoFirmare"
-              @click="bozza.firmaEPubblica()"
-            >
-              {{ bozza.firmato.value ? t('compose.publish') : t('compose.signAndPublish') }}
-            </BaseButton>
-          </ClientOnly>
-        </div>
-
-        <PublishProgress :invio="bozza.invio" />
-
-        <BaseAlert v-if="bozza.errore.value" tono="pericolo">{{ bozza.errore.value }}</BaseAlert>
-      </form>
-    </BaseCard>
-
-    <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
-      <PublishResult :esito="bozza.invio.esito.value" />
-    </BaseCard>
-
-    <BaseCard v-if="bozza.template.value" :title="t('compose.event')">
-      <EventPreview :template="bozza.template.value" :firmato="bozza.firmato.value" />
-    </BaseCard>
-
-    <BaseAlert tono="info">{{ t('articles.draftKinds') }}</BaseAlert>
+        </BaseCard>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /*
  * Minimal styles for the rendered text. We do not use a typographic plugin:
  * five rules are needed here, and one more dependency would then have to be

@@ -289,8 +289,12 @@
       "numbers": "Numbered list",
       "quote": "Quote",
       "code": "Code",
-      "link": "Link"
-    }
+      "link": "Link",
+      "image": "Image"
+    },
+    "write": "Write",
+    "preview": "Preview",
+    "insert": "Insert"
   },
   "articles": {
     "lead": "Long-form articles (kind 30023), edited by republishing with the same identifier.",
@@ -332,7 +336,9 @@
     "draftSaved": "Draft saved",
     "saveLocal": "Save draft in this browser",
     "saveEncrypted": "Save encrypted draft on the relay",
-    "draftKinds": "Two kinds of draft, with different trade-offs. The one in this browser never leaves it, but does not follow you. The encrypted one (NIP-37, kind 31234) sits on a private relay, unreadable to whoever runs it, and follows you; it needs a key that can encrypt, and the relay still sees when you write."
+    "draftKinds": "Two kinds of draft, with different trade-offs. The one in this browser never leaves it, but does not follow you. The encrypted one (NIP-37, kind 31234) sits on a private relay, unreadable to whoever runs it, and follows you; it needs a key that can encrypt, and the relay still sees when you write.",
+    "published": "Published",
+    "noDrafts": "No drafts"
   },
   "image": {
     "uploadFile": "Upload a file",

@@ -260,6 +260,8 @@ const valori = { nome, nomeVisualizzato, sito, nip05, lud16 }
                 v-model="immagine"
                 :label="t('profile.fields.picture')"
                 :hint="t('profile.fields.pictureHint')"
+                proporzione="1"
+                misura="400 × 400"
               />
             </BaseCard>
             <BaseCard>
@@ -267,6 +269,8 @@ const valori = { nome, nomeVisualizzato, sito, nip05, lud16 }
                 v-model="copertina"
                 label="Banner"
                 :hint="t('profile.fields.bannerHint')"
+                proporzione="3/1"
+                misura="1500 × 500"
               />
             </BaseCard>
             <BaseCard :title="t('profile.podcast.title')">

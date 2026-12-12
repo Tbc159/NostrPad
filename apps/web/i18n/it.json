@@ -289,8 +289,12 @@
       "numbers": "Elenco numerato",
       "quote": "Citazione",
       "code": "Codice",
-      "link": "Link"
-    }
+      "link": "Link",
+      "image": "Immagine"
+    },
+    "write": "Scrivi",
+    "preview": "Anteprima",
+    "insert": "Inserisci"
   },
   "articles": {
     "lead": "Articoli lunghi (kind 30023), che si modificano ripubblicando con lo stesso identificatore.",
@@ -332,7 +336,9 @@
     "draftSaved": "Bozza salvata",
     "saveLocal": "Salva bozza in questo browser",
     "saveEncrypted": "Salva bozza cifrata sul relay",
-    "draftKinds": "Due tipi di bozza, con compromessi diversi. Quella in questo browser non esce di qui, ma non ti segue. Quella cifrata (NIP-37, kind 31234) sta su un relay privato, illeggibile a chi lo gestisce, e ti segue; serve una chiave capace di cifrare, e il relay vede comunque quando scrivi."
+    "draftKinds": "Due tipi di bozza, con compromessi diversi. Quella in questo browser non esce di qui, ma non ti segue. Quella cifrata (NIP-37, kind 31234) sta su un relay privato, illeggibile a chi lo gestisce, e ti segue; serve una chiave capace di cifrare, e il relay vede comunque quando scrivi.",
+    "published": "Pubblicati",
+    "noDrafts": "Nessuna bozza"
   },
   "image": {
     "uploadFile": "Carica un file",

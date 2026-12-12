@@ -16,6 +16,7 @@
   "dependencies": {
     "@nmc/nostr-core": "workspace:*",
     "@nmc/nostr-vue": "workspace:*",
+    "@tiptap/extension-image": "3.31.3",
     "@tiptap/extension-link": "3.31.3",
     "@tiptap/starter-kit": "3.31.3",
     "@tiptap/vue-3": "3.31.3",

@@ -42,53 +42,83 @@ function identificatoreDi(tags: string[][]): string {
     <BaseAlert v-if="elenco.errore.value" tono="pericolo">{{ elenco.errore.value }}</BaseAlert>
 
     <ClientOnly>
-      <BaseCard
-        v-if="bozzeRemote.bozze.value.length"
-        :title="t('articles.encryptedDrafts')"
-        :subtitle="t('articles.encryptedDraftsHint')"
+      <div
+        v-if="bozzeLocali.bozze.value.length || bozzeRemote.bozze.value.length"
+        class="grid gap-4 md:grid-cols-2"
       >
-        <ul class="flex flex-col gap-2">
-          <li
-            v-for="b in bozzeRemote.bozze.value"
-            :key="b.involucro"
-            class="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span class="flex-1 truncate">{{ b.titolo }}</span>
-            <span class="text-xs text-[var(--testo-tenue)]">
-              {{ tempoRelativo(new Date(b.aggiornataAl * 1000)) }}
-            </span>
-            <BaseButton
-              v-if="b.identificatore"
-              size="sm"
-              :to="`/long-articles/new?d=${encodeURIComponent(b.identificatore)}`"
+        <BaseCard :title="t('articles.localDrafts')" :subtitle="t('articles.localDraftsHint')">
+          <p v-if="!bozzeLocali.bozze.value.length" class="text-sm text-[var(--testo-tenue)]">
+            {{ t('articles.noDrafts') }}
+          </p>
+          <ul v-else class="flex flex-col gap-2">
+            <li
+              v-for="b in bozzeLocali.bozze.value"
+              :key="b.identifier"
+              class="flex flex-wrap items-center gap-2"
             >
-              {{ t('articles.resume') }}
-            </BaseButton>
-          </li>
-        </ul>
-      </BaseCard>
+              <span class="min-w-0 flex-1 truncate">{{ b.title || b.identifier }}</span>
+              <span class="text-xs text-[var(--testo-tenue)]">
+                {{ tempoRelativo(new Date(b.salvataAlle)) }}
+              </span>
+              <BaseButton
+                size="sm"
+                :to="`/long-articles/new?d=${encodeURIComponent(b.identifier)}`"
+              >
+                {{ t('articles.resume') }}
+              </BaseButton>
+              <BaseButton
+                size="sm"
+                variant="fantasma"
+                :aria-label="t('articles.delete')"
+                @click="bozzeLocali.elimina(b.identifier)"
+              >
+                ×
+              </BaseButton>
+            </li>
+          </ul>
+        </BaseCard>
 
-      <BaseCard
-        v-if="bozzeLocali.bozze.value.length"
-        :title="t('articles.localDrafts')"
-        :subtitle="t('articles.localDraftsHint')"
-      >
-        <ul class="flex flex-col gap-2">
-          <li
-            v-for="b in bozzeLocali.bozze.value"
-            :key="b.identifier"
-            class="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span class="flex-1 truncate">{{ b.title || b.identifier }}</span>
-            <span class="text-xs text-[var(--testo-tenue)]">
-              {{ tempoRelativo(new Date(b.salvataAlle)) }}
-            </span>
-            <BaseButton size="sm" :to="`/long-articles/new?d=${encodeURIComponent(b.identifier)}`">
-              {{ t('articles.resume') }}
-            </BaseButton>
-          </li>
-        </ul>
-      </BaseCard>
+        <BaseCard
+          :title="t('articles.encryptedDrafts')"
+          :subtitle="t('articles.encryptedDraftsHint')"
+        >
+          <p v-if="!bozzeRemote.bozze.value.length" class="text-sm text-[var(--testo-tenue)]">
+            {{ t('articles.noDrafts') }}
+          </p>
+          <ul v-else class="flex flex-col gap-2">
+            <li
+              v-for="b in bozzeRemote.bozze.value"
+              :key="b.involucro"
+              class="flex flex-wrap items-center gap-2"
+            >
+              <span class="min-w-0 flex-1 truncate">{{ b.titolo }}</span>
+              <span class="text-xs text-[var(--testo-tenue)]">
+                {{ tempoRelativo(new Date(b.aggiornataAl * 1000)) }}
+              </span>
+              <BaseButton
+                v-if="b.identificatore"
+                size="sm"
+                :to="`/long-articles/new?d=${encodeURIComponent(b.identificatore)}`"
+              >
+                {{ t('articles.resume') }}
+              </BaseButton>
+              <BaseButton
+                size="sm"
+                variant="fantasma"
+                :aria-label="t('articles.delete')"
+                @click="bozzeRemote.elimina(b)"
+              >
+                ×
+              </BaseButton>
+            </li>
+          </ul>
+          <BaseAlert v-if="bozzeRemote.errore.value" tono="pericolo">
+            {{ bozzeRemote.errore.value }}
+          </BaseAlert>
+        </BaseCard>
+      </div>
+
+      <h2 v-if="pubblicati.length" class="text-xl font-semibold">{{ t('articles.published') }}</h2>
 
       <SenzaIdentita v-if="elenco.senzaIdentita.value" :cosa="t('articles.what')" />
 

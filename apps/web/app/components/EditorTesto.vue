@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
@@ -31,6 +32,9 @@ const { t } = useI18n()
 withDefaults(defineProps<{ righe?: number }>(), { righe: 18 })
 
 const modo = ref<'formattato' | 'markdown'>('formattato')
+/** «Write» edits; «Preview» shows the text as it will be read, in the same box. */
+const scheda = ref<'scrivi' | 'anteprima'>('scrivi')
+const htmlAnteprima = computed(() => renderMarkdown(testo.value))
 const problemi = computed(() => costruttiNonRicostruibili(testo.value))
 
 /*
@@ -48,6 +52,9 @@ const editor = useEditor({
       link: false,
     }),
     Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
+    // Pictures by address: without the node an article's images would be
+    // dropped on the way into the editor and lost on the way out.
+    Image.configure({ inline: false, allowBase64: false }),
   ],
   content: renderMarkdown(testo.value),
   editorProps: {
@@ -124,6 +131,28 @@ function link(): void {
   e.chain().focus().setLink({ href: url }).run()
 }
 
+/*
+ * The picture: chosen like every other image of the app — upload a file,
+ * one already on your Blossom servers, or an address — then inserted at the
+ * cursor. In the Markdown source it is appended as `![](url)`.
+ */
+const dialogoImmagine = ref(false)
+const urlImmagine = ref('')
+function apriImmagine(): void {
+  urlImmagine.value = ''
+  dialogoImmagine.value = true
+}
+function inserisciImmagine(): void {
+  const src = urlImmagine.value.trim()
+  dialogoImmagine.value = false
+  if (!src) return
+  if (modo.value === 'markdown') {
+    testo.value = `${testo.value.trimEnd()}\n\n![](${src})\n`
+    return
+  }
+  editor.value?.chain().focus().setImage({ src }).run()
+}
+
 /**
  * The toolbar: only what is needed to write an article, with names that are
  * recognisable. `attivo` lights the button up when the cursor is inside that
@@ -167,16 +196,24 @@ const strumenti = computed<Strumento[]>(() => {
       attivo: () => e.isActive('italic'),
     },
     {
+      // One button for headings: a section (H2), pressed again a subsection
+      // (H3), then back to text.
       nome: t('editor.tools.heading'),
-      etichetta: 'H2',
-      azione: () => c().toggleHeading({ level: 2 }).run(),
-      attivo: () => e.isActive('heading', { level: 2 }),
+      etichetta: 'H',
+      azione: () =>
+        e.isActive('heading', { level: 2 })
+          ? c().toggleHeading({ level: 3 }).run()
+          : e.isActive('heading', { level: 3 })
+            ? c().setParagraph().run()
+            : c().toggleHeading({ level: 2 }).run(),
+      attivo: () => e.isActive('heading'),
     },
     {
-      nome: t('editor.tools.subheading'),
-      etichetta: 'H3',
-      azione: () => c().toggleHeading({ level: 3 }).run(),
-      attivo: () => e.isActive('heading', { level: 3 }),
+      nome: t('editor.tools.link'),
+      etichetta: '🔗︎',
+      scorciatoia: 'Ctrl+K',
+      azione: link,
+      attivo: () => e.isActive('link'),
     },
     {
       nome: t('editor.tools.bullets'),
@@ -197,18 +234,9 @@ const strumenti = computed<Strumento[]>(() => {
       attivo: () => e.isActive('blockquote'),
     },
     {
-      nome: t('editor.tools.code'),
-      etichetta: '</>',
-      classe: 'font-mono',
-      azione: () => c().toggleCode().run(),
-      attivo: () => e.isActive('code'),
-    },
-    {
-      nome: t('editor.tools.link'),
-      etichetta: 'Link',
-      scorciatoia: 'Ctrl+K',
-      azione: link,
-      attivo: () => e.isActive('link'),
+      nome: t('editor.tools.image'),
+      etichetta: '▣',
+      azione: apriImmagine,
     },
   ]
 })
@@ -226,63 +254,152 @@ function tasti(evento: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="md">
-    <div class="mdbar" role="toolbar" :aria-label="t('editor.toolbar')">
-      <template v-if="modo === 'formattato'">
-        <button
-          v-for="s in strumenti"
-          :key="s.nome"
-          type="button"
-          class="mdb"
-          :class="[s.classe, { on: s.attivo?.() }]"
-          :title="s.scorciatoia ? `${s.nome} (${s.scorciatoia})` : s.nome"
-          :aria-label="s.nome"
-          :aria-pressed="s.attivo?.() ?? false"
-          @mousedown.prevent
-          @click="s.azione"
-        >
-          {{ s.etichetta }}
-        </button>
-      </template>
-      <span v-else class="px-2 text-xs text-[var(--testo-tenue)]">{{ t('editor.rawNote') }}</span>
-
-      <button type="button" class="mdb ml-auto px-3 text-xs" @click="cambiaModo">
-        {{ modo === 'formattato' ? 'Markdown' : t('editor.backToFormatted') }}
+  <div class="flex flex-col gap-0">
+    <div class="tabs" role="tablist" :aria-label="t('editor.toolbar')">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="scheda === 'scrivi'"
+        :class="{ on: scheda === 'scrivi' }"
+        @click="scheda = 'scrivi'"
+      >
+        {{ t('editor.write') }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="scheda === 'anteprima'"
+        :class="{ on: scheda === 'anteprima' }"
+        @click="scheda = 'anteprima'"
+      >
+        {{ t('editor.preview') }}
       </button>
     </div>
 
-    <BaseAlert v-if="problemi.length && modo === 'markdown'" tono="avviso" class="m-2">
-      {{
-        t('editor.problems', {
-          list: problemi.map((p) => `${p.nome} (${t('editor.line')} ${p.riga})`).join(', '),
-        })
-      }}
-    </BaseAlert>
+    <div class="md mt-3">
+      <div class="mdbar" role="toolbar" :aria-label="t('editor.toolbar')">
+        <template v-if="modo === 'formattato' || scheda === 'anteprima'">
+          <button
+            v-for="s in strumenti"
+            :key="s.nome"
+            type="button"
+            class="mdb"
+            :class="[s.classe, { on: scheda === 'scrivi' && s.attivo?.() }]"
+            :title="s.scorciatoia ? `${s.nome} (${s.scorciatoia})` : s.nome"
+            :aria-label="s.nome"
+            :aria-pressed="scheda === 'scrivi' ? (s.attivo?.() ?? false) : false"
+            :disabled="scheda === 'anteprima'"
+            @mousedown.prevent
+            @click="s.azione"
+          >
+            {{ s.etichetta }}
+          </button>
+        </template>
+        <template v-else>
+          <span class="px-2 text-xs text-[var(--testo-tenue)]">{{ t('editor.rawNote') }}</span>
+          <button
+            type="button"
+            class="mdb"
+            :title="t('editor.tools.image')"
+            :aria-label="t('editor.tools.image')"
+            @click="apriImmagine"
+          >
+            ▣
+          </button>
+        </template>
 
-    <!--
-      The initial HTML goes through renderMarkdown, hence through DOMPurify:
-      what enters the editor is cleaned up already. From here on the document
-      is governed by ProseMirror's schema, which accepts only the nodes
-      declared above — it is the second reason other people's HTML cannot get
-      through. The formatted mode is also the preview: what is written is
-      shown as it will be read, in the same box.
-    -->
-    <div v-if="modo === 'formattato'" class="mdarea" @keydown="tasti">
-      <EditorContent :editor="editor" />
+        <button
+          v-if="scheda === 'scrivi'"
+          type="button"
+          class="mdb ml-auto px-3 text-xs"
+          @click="cambiaModo"
+        >
+          {{ modo === 'formattato' ? 'Markdown' : t('editor.backToFormatted') }}
+        </button>
+      </div>
+
+      <BaseAlert
+        v-if="problemi.length && modo === 'markdown' && scheda === 'scrivi'"
+        tono="avviso"
+        class="m-2"
+      >
+        {{
+          t('editor.problems', {
+            list: problemi.map((p) => `${p.nome} (${t('editor.line')} ${p.riga})`).join(', '),
+          })
+        }}
+      </BaseAlert>
+
+      <!--
+        The initial HTML goes through renderMarkdown, hence through DOMPurify:
+        what enters the editor is cleaned up already. From here on the document
+        is governed by ProseMirror's schema, which accepts only the nodes
+        declared above — it is the second reason other people's HTML cannot get
+        through. The editor stays mounted while the preview is shown, so the
+        cursor and the undo history survive the switch.
+      -->
+      <div v-show="scheda === 'scrivi' && modo === 'formattato'" class="mdarea" @keydown="tasti">
+        <EditorContent :editor="editor" />
+      </div>
+
+      <textarea
+        v-if="scheda === 'scrivi' && modo === 'markdown'"
+        id="corpo"
+        v-model="testo"
+        class="mdarea mdraw"
+        :rows="righe"
+        :placeholder="t('editor.rawPlaceholder')"
+      />
+
+      <!-- eslint-disable-next-line vue/no-v-html -- renderMarkdown sanitises with DOMPurify -->
+      <div v-if="scheda === 'anteprima'" class="mdarea prose-nmc" v-html="htmlAnteprima" />
     </div>
 
-    <textarea
-      v-else
-      id="corpo"
-      v-model="testo"
-      class="mdarea mdraw"
-      :rows="righe"
-      :placeholder="t('editor.rawPlaceholder')"
-    />
+    <BaseDialog
+      :open="dialogoImmagine"
+      :label="t('editor.tools.image')"
+      @close="dialogoImmagine = false"
+    >
+      <MediaCampoImmagine v-model="urlImmagine" :label="t('editor.tools.image')" misura="" />
+      <div class="flex justify-end gap-2">
+        <BaseButton @click="dialogoImmagine = false">{{ t('picker.cancel') }}</BaseButton>
+        <BaseButton variant="primario" :disabled="!urlImmagine.trim()" @click="inserisciImmagine">
+          {{ t('editor.insert') }}
+        </BaseButton>
+      </div>
+    </BaseDialog>
   </div>
 </template>
 
 <style scoped>
+.tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--bordo);
+}
+.tabs button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--testo-tenue);
+  font: 600 15px var(--font-sans);
+  cursor: pointer;
+}
+.tabs button.on {
+  border-color: var(--accento-forte);
+  color: var(--testo);
+}
+.mdb[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.mdarea :deep(img) {
+  max-width: 100%;
+  border-radius: 10px;
+}
 .md {
   border: 1px solid var(--bordo);
   border-radius: 14px;
