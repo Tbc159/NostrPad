@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createRelayPool, type RelayPool } from '../src/relays/pool.js'
 import {
   invitoNostrConnect,
+  pubblicaAlPrimo,
   riprendiSessioneRemota,
   type SessioneRemota,
 } from '../src/signers/connect.js'
@@ -39,10 +40,13 @@ afterAll(async () => {
 })
 
 /** What Amber does when it scans the code: it answers the address, as the user's key. */
-async function scansiona(uri: string): Promise<void> {
+async function scansiona(uri: string, relays: string[] = [relay.url]): Promise<void> {
+  await amber?.stop().catch(() => {})
   amber = new NostrConnectProvider({
-    pool: poolAmber,
-    relays: [relay.url],
+    // Like the real app, it does not hold its answers back for a slow relay.
+    subscriptionMethod: poolAmber.subscription.bind(poolAmber),
+    publishMethod: pubblicaAlPrimo(poolAmber),
+    relays,
     signer: new PrivateKeySigner(generateSecretKey()),
     upstream: {
       getPublicKey: () => Promise.resolve(pubkeyUtente),
@@ -112,5 +116,44 @@ describe('sign-in with a remote signer (QR code)', () => {
     expect(firmato.pubkey).toBe(pubkeyUtente)
     expect(verifyEvent(firmato)).toBe(true)
     await ripresa.chiudi()
+  }, 20_000)
+})
+
+describe('a meeting relay that is down', () => {
+  /** Takes the connection and the requests, never confirms a message: like a relay that hangs. */
+  let appeso: RelayFinto
+
+  beforeAll(async () => {
+    appeso = await avviaRelayFinto({ tipo: 'muto' })
+  })
+  afterAll(async () => {
+    await appeso.chiudi()
+  })
+
+  it('does not hold the sign-in or the signatures back', async () => {
+    const inizio = Date.now()
+    const invito = invitoNostrConnect({
+      pool: poolApp,
+      relays: [appeso.url, relay.url],
+      nome: 'NostrPad',
+      kinds: [1],
+    })
+    let risposto = false
+    const attesa = invito.attendi(undefined, () => (risposto = true))
+    await scansiona(invito.uri, [appeso.url, relay.url])
+    const sessione = await attesa
+    expect(risposto).toBe(true)
+    expect(sessione.autore).toBe(pubkeyUtente)
+
+    const firmato = await sessione.firma({
+      kind: 1,
+      content: 'senza aspettare il relay appeso',
+      tags: [],
+      created_at: 1_800_000_002,
+    })
+    expect(verifyEvent(firmato)).toBe(true)
+    // Waiting for the hung relay would take half a minute per message.
+    expect(Date.now() - inizio).toBeLessThan(6_000)
+    await sessione.chiudi()
   }, 20_000)
 })

@@ -164,9 +164,10 @@ export default defineNuxtConfig({
       /*
        * Where a remote signer (NIP-46: Amber, a bunker) answers the QR code.
        * The relays travel inside the `nostrconnect://` address, so any relay
-       * both sides can reach will do; these two are widely used for it.
+       * both sides can reach will do. Three general relays rather than a
+       * dedicated one: relay.nsec.app went down, and with it half the meetings.
        */
-      nip46Relays: 'wss://relay.nsec.app,wss://nos.lol',
+      nip46Relays: 'wss://nos.lol,wss://relay.damus.io,wss://relay.primal.net',
     },
   },
 })

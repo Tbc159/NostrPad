@@ -74,7 +74,7 @@
     "enterReadOnly": "Entra in sola lettura",
     "passwordsDiffer": "Le due password non coincidono.",
     "passwordTooShort": "La password deve avere almeno 8 caratteri.",
-    "noKey": "Non hai ancora una chiave?",
+    "noKey": "Il firmatario ha accettato il collegamento ma non ha mandato la tua chiave pubblica. Controlla Amber e riprova con un nuovo codice.",
     "createOne": "Creane una",
     "qrLabel": "QR code per collegare un firmatario remoto",
     "qrHow": "Inquadra questo codice con Amber (o un altro firmatario NIP-46) e approva il collegamento. Da questo telefono, apri direttamente l’app di firma.",
@@ -84,7 +84,11 @@
     "newCode": "Mostra un nuovo codice",
     "bunker": "Oppure incolla un indirizzo bunker",
     "bunkerAddress": "Indirizzo bunker",
-    "connectBunker": "Collega"
+    "connectBunker": "Collega",
+    "relaysConnecting": "Mi collego ai relay…",
+    "relaysOn": "In ascolto su {list}",
+    "answered": "Il firmatario ha risposto: chiedo la tua chiave pubblica…",
+    "noAnswer": "Dal firmatario non è ancora arrivata risposta. Se in Amber hai già approvato, la risposta può essersi persa mentre il browser era in secondo piano: mostra un nuovo codice e riprova. Da questo telefono, torna al browser appena hai approvato."
   },
   "gate": {
     "title": "Accedi per continuare",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   allKindDefinitions,
+  ChiaveNonRicevuta,
   collegaBunker,
   invitoNostrConnect,
   passwordStrength,
@@ -64,6 +65,64 @@ const copied = ref(false)
 const bunkerUri = ref('')
 let abort: AbortController | null = null
 
+/*
+ * What the wait is doing, said on the page: which meeting relays are
+ * connected, whether the signer has answered, and — when nothing comes — what
+ * to try. A wait with no word was all one saw when a relay was down or the
+ * answer got lost.
+ */
+/** The meeting relays this page is connected to right now, by host. */
+const connected = ref<string[]>([])
+/** The signer has accepted; the user's key is being asked for. */
+const answered = ref(false)
+/** No answer for a while, or none on coming back from the signer app. */
+const noAnswer = ref(false)
+let ticker: ReturnType<typeof setInterval> | null = null
+let slowTimer: ReturnType<typeof setTimeout> | null = null
+/** No answer within this long: the page says what to try. */
+const NO_ANSWER_MS = 45_000
+
+function readRelays(): void {
+  if (!pool) return
+  connected.value = nip46Relays
+    .filter((url) => pool.relay(url).connected)
+    .map((url) => url.replace(/^wss?:\/\//, '').replace(/\/$/, ''))
+}
+
+function stopWatching(): void {
+  if (ticker) clearInterval(ticker)
+  if (slowTimer) clearTimeout(slowTimer)
+  ticker = null
+  slowTimer = null
+}
+
+function startWatching(): void {
+  stopWatching()
+  connected.value = []
+  answered.value = false
+  noAnswer.value = false
+  readRelays()
+  ticker = setInterval(readRelays, 1000)
+  slowTimer = setTimeout(() => (noAnswer.value = !answered.value), NO_ANSWER_MS)
+}
+
+/*
+ * Back from the signer app on the same phone: if the answer has not arrived
+ * a few seconds after, it is not coming — the browser may have been asleep
+ * when the signer sent it, and relays do not keep NIP-46 messages.
+ */
+function onVisible(): void {
+  if (document.visibilityState !== 'visible' || !waiting.value || answered.value) return
+  setTimeout(() => {
+    if (waiting.value && !answered.value) noAnswer.value = true
+  }, 5000)
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisible))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  stopWatching()
+})
+
 async function startInvite(): Promise<void> {
   stopInvite()
   if (!pool) return void (error.value = t('publish.noPool'))
@@ -81,16 +140,30 @@ async function startInvite(): Promise<void> {
   }
   abort = new AbortController()
   waiting.value = true
+  error.value = null
+  startWatching()
   try {
-    const session = await invite.value.attendi(abort.signal)
+    const session = await invite.value.attendi(abort.signal, () => {
+      answered.value = true
+      noAnswer.value = false
+    })
     identita.accediConFirmatarioRemoto(session)
     invite.value = null
     emit('done')
   } catch (e) {
     // Closing the dialog or choosing another method aborts the wait: not an error.
-    if (!abort?.signal.aborted) error.value = e instanceof Error ? e.message : String(e)
+    if (!abort?.signal.aborted) {
+      error.value =
+        e instanceof ChiaveNonRicevuta
+          ? t('signIn.noKey')
+          : e instanceof Error
+            ? e.message
+            : String(e)
+      invite.value = null
+    }
   } finally {
     waiting.value = false
+    stopWatching()
   }
 }
 
@@ -98,6 +171,7 @@ function stopInvite(): void {
   abort?.abort()
   abort = null
   invite.value = null
+  stopWatching()
 }
 onBeforeUnmount(stopInvite)
 
@@ -208,15 +282,38 @@ function readOnly(): void {
             <div class="qr" role="img" :aria-label="t('signIn.qrLabel')" v-html="qr" />
             <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
               <p>{{ t('signIn.qrHow') }}</p>
-              <p class="flex items-center gap-2 text-[var(--testo-tenue)]">
+              <p class="flex items-center gap-2 text-[var(--testo-tenue)]" aria-live="polite">
                 <span
                   v-if="waiting"
-                  class="h-2 w-2 animate-pulse rounded-full bg-[var(--accento)]"
+                  class="h-2 w-2 flex-none animate-pulse rounded-full bg-[var(--accento)]"
                 />
-                {{ t('signIn.qrWaiting') }}
+                <template v-if="answered">{{ t('signIn.answered') }}</template>
+                <template v-else-if="connected.length === 0">
+                  {{ t('signIn.relaysConnecting') }}
+                </template>
+                <template v-else>{{ t('signIn.qrWaiting') }}</template>
               </p>
+              <p v-if="connected.length" class="text-xs text-[var(--testo-tenue)]">
+                {{ t('signIn.relaysOn', { list: connected.join(', ') }) }}
+              </p>
+              <BaseAlert v-if="noAnswer" tono="avviso">
+                <span class="flex flex-col items-start gap-2">
+                  {{ t('signIn.noAnswer') }}
+                  <BaseButton size="sm" @click="startInvite">{{ t('signIn.newCode') }}</BaseButton>
+                </span>
+              </BaseAlert>
               <div class="flex flex-wrap gap-2">
-                <BaseButton size="sm" variant="primario" :to="invite.uri" external>
+                <!-- Only once a relay is listening: the answer is not kept for whoever arrives late. -->
+                <BaseButton
+                  v-if="connected.length"
+                  size="sm"
+                  variant="primario"
+                  :to="invite.uri"
+                  external
+                >
+                  {{ t('signIn.openSigner') }}
+                </BaseButton>
+                <BaseButton v-else size="sm" variant="primario" disabled>
                   {{ t('signIn.openSigner') }}
                 </BaseButton>
                 <BaseButton size="sm" @click="copyInvite">

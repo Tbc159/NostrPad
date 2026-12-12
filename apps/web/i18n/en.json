@@ -74,7 +74,7 @@
     "enterReadOnly": "Enter read-only",
     "passwordsDiffer": "The two passwords are different.",
     "passwordTooShort": "The password needs at least 8 characters.",
-    "noKey": "No key yet?",
+    "noKey": "The signer accepted the connection but did not send your public key. Check Amber and try again with a new code.",
     "createOne": "Create one",
     "qrLabel": "QR code to connect a remote signer",
     "qrHow": "Scan this code with Amber (or another NIP-46 signer) and approve the connection. On this phone, open the signer app directly.",
@@ -84,7 +84,11 @@
     "newCode": "Show a new code",
     "bunker": "Or paste a bunker address",
     "bunkerAddress": "Bunker address",
-    "connectBunker": "Connect"
+    "connectBunker": "Connect",
+    "relaysConnecting": "Connecting to the relays…",
+    "relaysOn": "Listening on {list}",
+    "answered": "The signer answered: asking for your public key…",
+    "noAnswer": "No answer from the signer yet. If you have already approved in Amber, the answer may have been lost while this browser was in the background: show a new code and try again. On this phone, come back to the browser as soon as you have approved."
   },
   "gate": {
     "title": "Sign in to continue",
