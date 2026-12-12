@@ -59,7 +59,7 @@ const editor = useEditor({
   content: renderMarkdown(testo.value),
   editorProps: {
     attributes: {
-      class: 'prose-nmc min-h-64 focus:outline-none',
+      class: 'prose-nmc min-h-64 overflow-auto resize-y focus:outline-none',
       'aria-label': t('editor.label'),
     },
   },
