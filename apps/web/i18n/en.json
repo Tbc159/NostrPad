@@ -235,7 +235,7 @@
     "lead": "Notes (kind 1): short, public, threaded.",
     "noKind": "Kind 1 is not registered: the app did not start properly.",
     "canStillCompose": "You can still compose the event and see the result.",
-    "content": "What’s on your mind?",
+    "content": "What is on your mind?",
     "placeholder": "Write something…",
     "chars": "{n} characters",
     "tooLong": "— over {n}: some relays may refuse it",
@@ -660,7 +660,8 @@
   "preview": {
     "signed": "signed",
     "unsigned": "not signed",
-    "signedNote": "The event is signed: the id and the signature above are final. Republishing it to the same relays does not duplicate it — they answer «duplicate», which is a success."
+    "signedNote": "The event is signed: the id and the signature above are final. Republishing it to the same relays does not duplicate it — they answer «duplicate», which is a success.",
+    "title": "Event preview"
   },
   "cards": {
     "timed": "with a time",
@@ -1364,5 +1365,10 @@
   "existing": {
     "none": "No published version found on the configured relays. It may be on relays other than those you read from.",
     "notFound": "Event not found on the configured relays."
+  },
+  "publishBar": {
+    "signIn": "Sign in to publish.",
+    "readOnly": "Read only: this identity has no way to sign here. Add an extension or a local key.",
+    "another": "Write another"
   }
 }

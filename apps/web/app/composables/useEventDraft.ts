@@ -85,6 +85,31 @@ export function useEventDraft() {
   }
 
   /**
+   * The template these fields would produce, without touching the draft's
+   * state: the live preview under a form. `null` while the kind refuses the
+   * input (an empty title, for instance) — the error is shown only when the
+   * user actually publishes.
+   */
+  function prova(
+    definizione: AnyKindDefinition | undefined,
+    input: unknown,
+    opzioni: { aggiuntivi?: readonly Tag[] } = {},
+  ): EventTemplate | null {
+    if (!definizione) return null
+    try {
+      const costruito = definizione.build(input, {
+        pubkey: identita.pubkey ?? '00'.repeat(32),
+        now: Math.floor(Date.now() / 1000),
+      })
+      return opzioni.aggiuntivi?.length
+        ? { ...costruito, tags: fondiTag(costruito.tags, opzioni.aggiuntivi) }
+        : costruito
+    } catch {
+      return null
+    }
+  }
+
+  /**
    * Signs the template.
    *
    * Without arguments it signs with the active identity. Passing a
@@ -134,6 +159,7 @@ export function useEventDraft() {
     inCorso,
     pubblicato,
     costruisci,
+    prova,
     firma,
     azzera,
     firmaEPubblica,
@@ -142,3 +168,6 @@ export function useEventDraft() {
     invio,
   }
 }
+
+/** A draft as the pages and the publish bar share it. */
+export type EventDraft = ReturnType<typeof useEventDraft>

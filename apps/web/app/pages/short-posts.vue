@@ -22,7 +22,6 @@ const contenuto = ref('')
 const hashtag = ref('')
 const rispostaA = ref('')
 const citazione = ref('')
-const mostraAvanzate = ref(false)
 /** The draft on screen, if the text came from one: publishing it removes it. */
 const editing = ref<string | null>(null)
 const composer = ref<HTMLElement | null>(null)
@@ -44,20 +43,28 @@ const hashtagList = computed(() =>
 
 const puoComporre = computed(() => contenuto.value.trim().length > 0)
 
-function componi(): void {
+/** The note these fields make, as the kind's definition takes it. */
+const input = computed(() => ({
+  content: contenuto.value.trim(),
+  ...(hashtagList.value.length ? { hashtags: hashtagList.value } : {}),
+  ...(rispostaA.value.trim()
+    ? { replyTo: { id: rispostaA.value.trim(), pubkey: identita.pubkey ?? '' } }
+    : {}),
+  ...(citazione.value.trim() ? { quoteId: citazione.value.trim() } : {}),
+}))
+
+/** The event as it would go out now, for the preview under the form. */
+const anteprima = computed(() =>
+  contenuto.value.trim() ? bozza.prova(getKindDefinition(1), input.value) : null,
+)
+
+function componi(): boolean {
   const definizione = getKindDefinition(1)
   if (!definizione) {
     bozza.errore.value = t('shortPosts.noKind')
-    return
+    return false
   }
-  bozza.costruisci(definizione, {
-    content: contenuto.value.trim(),
-    ...(hashtagList.value.length ? { hashtags: hashtagList.value } : {}),
-    ...(rispostaA.value.trim()
-      ? { replyTo: { id: rispostaA.value.trim(), pubkey: identita.pubkey ?? '' } }
-      : {}),
-    ...(citazione.value.trim() ? { quoteId: citazione.value.trim() } : {}),
-  })
+  return bozza.costruisci(definizione, input.value)
 }
 
 function nuovo(): void {
@@ -110,58 +117,30 @@ const when = (ms: number): string =>
       <p class="mt-1 text-[var(--testo-tenue)]">{{ t('shortPosts.lead') }}</p>
     </div>
 
-    <ClientOnly>
-      <BaseAlert v-if="identita.motivoNonFirmabile" tono="avviso">
-        {{ identita.motivoNonFirmabile }}
-        <NuxtLink to="/settings" class="underline">{{ t('common.goToSettings') }}</NuxtLink>
-        · {{ t('shortPosts.canStillCompose') }}
-      </BaseAlert>
-    </ClientOnly>
-
     <div class="split">
       <div ref="composer" class="flex min-w-0 flex-col gap-6">
         <BaseCard>
-          <form class="flex flex-col gap-4" @submit.prevent="componi">
-            <BaseField v-slot="{ id, describedBy }" :label="t('shortPosts.content')" required>
+          <form class="flex flex-col gap-4" @submit.prevent>
+            <BaseField v-slot="{ id, describedBy }" :label="t('shortPosts.content')">
               <BaseTextarea
                 :id="id"
                 v-model="contenuto"
-                :rows="6"
+                :rows="5"
                 :placeholder="t('shortPosts.placeholder')"
                 :described-by="describedBy"
               />
             </BaseField>
-
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span :class="oltreLimite ? 'text-[var(--avviso)]' : 'text-[var(--testo-tenue)]'">
-                {{ t('shortPosts.chars', { n: lunghezza }) }}
-                <template v-if="oltreLimite">
-                  {{ t('shortPosts.tooLong', { n: LIMITE_CONSIGLIATO }) }}
-                </template>
-              </span>
-              <button
-                type="button"
-                class="text-[var(--link)] underline"
-                @click="mostraAvanzate = !mostraAvanzate"
-              >
-                {{ mostraAvanzate ? t('shortPosts.hideOptions') : t('shortPosts.moreOptions') }}
-              </button>
-            </div>
-
-            <BaseField
-              v-slot="{ id, describedBy }"
-              label="Hashtag"
-              :hint="t('shortPosts.hashtagHint')"
+            <p
+              class="-mt-2 text-xs"
+              :class="oltreLimite ? 'text-[var(--avviso)]' : 'text-[var(--testo-tenue)]'"
             >
-              <BaseInput
-                :id="id"
-                v-model="hashtag"
-                placeholder="nostr podcast"
-                :described-by="describedBy"
-              />
-            </BaseField>
+              {{ t('shortPosts.chars', { n: lunghezza }) }}
+              <template v-if="oltreLimite">
+                {{ t('shortPosts.tooLong', { n: LIMITE_CONSIGLIATO }) }}
+              </template>
+            </p>
 
-            <div v-if="mostraAvanzate" class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-2">
               <BaseField
                 v-slot="{ id, describedBy }"
                 :label="t('shortPosts.replyTo')"
@@ -188,67 +167,44 @@ const when = (ms: number): string =>
               </BaseField>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-              <BaseButton type="submit" variant="primario" :disabled="!puoComporre">
-                {{ t('compose.compose') }}
-              </BaseButton>
-              <ClientOnly>
-                <template v-if="bozza.template.value && !bozza.pubblicato.value">
-                  <BaseButton
-                    variant="primario"
-                    :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
-                    :disabled="!identita.puoFirmare"
-                    @click="bozza.firmaEPubblica()"
-                  >
-                    {{ bozza.firmato.value ? t('compose.publish') : t('compose.signAndPublish') }}
-                  </BaseButton>
-                  <BaseButton
-                    v-if="!bozza.firmato.value"
-                    variant="fantasma"
-                    :loading="bozza.inCorso.value"
-                    :disabled="!identita.puoFirmare"
-                    @click="bozza.firma()"
-                  >
-                    {{ t('compose.signOnly') }}
-                  </BaseButton>
-                </template>
-              </ClientOnly>
-              <BaseButton :disabled="!puoComporre" @click="saveDraft">
-                {{ t('shortPosts.saveDraft') }}
-              </BaseButton>
-              <BaseButton v-if="bozza.template.value" variant="fantasma" @click="nuovo">
-                {{ t('compose.startOver') }}
-              </BaseButton>
-            </div>
+            <BaseField
+              v-slot="{ id, describedBy }"
+              label="Hashtag"
+              :info="t('shortPosts.hashtagHint')"
+            >
+              <BaseInput
+                :id="id"
+                v-model="hashtag"
+                placeholder="podcast, nostr"
+                :described-by="describedBy"
+              />
+            </BaseField>
 
             <ClientOnly>
-              <p v-if="bozza.template.value" class="text-xs text-[var(--testo-tenue)]">
-                {{ t('compose.destination') }}
-                <template v-for="(r, i) in bozza.invio.destinazioni.value" :key="r">
-                  <template v-if="i > 0">,</template>
-                  <code>{{ r }}</code>
-                </template>
-                ·
-                <NuxtLink to="/settings" class="underline">{{ t('nav.settings') }}</NuxtLink>
-              </p>
+              <EventPreview
+                :template="bozza.firmato.value ? bozza.template.value : anteprima"
+                :firmato="bozza.firmato.value"
+                chiuso
+              />
             </ClientOnly>
 
-            <PublishProgress :invio="bozza.invio" />
-            <BaseAlert v-if="bozza.errore.value" tono="pericolo">
-              {{ bozza.errore.value }}
-            </BaseAlert>
+            <PublishBar :bozza="bozza" :componi="componi" :disabled="!puoComporre" @restart="nuovo">
+              <BaseButton
+                v-if="!bozza.pubblicato.value"
+                :disabled="!puoComporre"
+                @click="saveDraft"
+              >
+                {{ t('shortPosts.saveDraft') }}
+              </BaseButton>
+            </PublishBar>
           </form>
         </BaseCard>
 
-        <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
-          <PublishResult :esito="bozza.invio.esito.value" />
-        </BaseCard>
-
-        <BaseCard v-if="bozza.template.value" :title="t('compose.event')">
-          <EventPreview :template="bozza.template.value" :firmato="bozza.firmato.value" />
-        </BaseCard>
-
-        <BaseAlert tono="info">{{ t('shortPosts.notEditable') }}</BaseAlert>
+        <ClientOnly>
+          <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
+            <PublishResult :esito="bozza.invio.esito.value" />
+          </BaseCard>
+        </ClientOnly>
       </div>
 
       <div class="flex min-w-0 flex-col gap-6">
@@ -295,21 +251,22 @@ const when = (ms: number): string =>
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 24px;
+  gap: 18px;
   align-items: start;
 }
-@media (max-width: 1100px) {
+@media (max-width: 980px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 .item {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: flex-start;
-  padding: 12px;
+  padding: 16px;
   border: 1px solid var(--bordo);
-  border-radius: 16px;
+  border-radius: 18px;
+  background: var(--superficie);
 }
 .bub {
   display: inline-flex;
@@ -318,7 +275,7 @@ const when = (ms: number): string =>
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--link-tenue);
   color: var(--link);
 }

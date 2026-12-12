@@ -660,7 +660,8 @@
   "preview": {
     "signed": "firmato",
     "unsigned": "non firmato",
-    "signedNote": "L’evento è firmato: l’id e la firma qui sopra sono definitivi. Ripubblicarlo sugli stessi relay non lo duplica — rispondono «duplicate», che è un successo."
+    "signedNote": "L’evento è firmato: l’id e la firma qui sopra sono definitivi. Ripubblicarlo sugli stessi relay non lo duplica — rispondono «duplicate», che è un successo.",
+    "title": "Anteprima dell’evento"
   },
   "cards": {
     "timed": "con orario",
@@ -1364,5 +1365,10 @@
   "existing": {
     "none": "Nessuna versione pubblicata trovata sui relay configurati. Può essere finita su relay diversi da quelli da cui leggi.",
     "notFound": "Evento non trovato sui relay configurati."
+  },
+  "publishBar": {
+    "signIn": "Accedi per pubblicare.",
+    "readOnly": "Sola lettura: questa identità qui non può firmare. Aggiungi un’estensione o una chiave locale.",
+    "another": "Scrivine un altro"
   }
 }
