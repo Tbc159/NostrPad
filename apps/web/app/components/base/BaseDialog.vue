@@ -33,14 +33,28 @@ function onClick(e: MouseEvent): void {
 </template>
 
 <style scoped>
+/*
+ * Always in the middle of the screen, whatever the page's scroll. The browser
+ * centres a modal <dialog> with `margin: auto`, but the CSS reset sets every
+ * margin to 0 and the dialog ended up in a corner: the position is stated
+ * here in full instead of trusting the default.
+ */
 .dlg {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: min(620px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 0;
   padding: 0;
   border-radius: 22px;
   background: var(--superficie);
   color: var(--testo);
-  max-width: min(620px, calc(100vw - 32px));
-  max-height: 90vh;
+  box-shadow: 0 20px 60px rgb(20 24 22 / 25%);
 }
 .dlg::backdrop {
   background: rgb(20 24 22 / 45%);
@@ -50,5 +64,12 @@ function onClick(e: MouseEvent): void {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+</style>
+
+<style>
+/* The page behind a modal does not scroll: the dialog stays where it is. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 </style>
