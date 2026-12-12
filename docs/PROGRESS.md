@@ -22,12 +22,13 @@ the clickable mockups:
    feed's safety check, OP3, `podcast:guid` in the card, no episode cap.
    Closed by the user; to be tested again on the online version.
 4. **Rebrand** — NostrPad, `NostrPad-beta` as client tag and feed generator,
-   documents updated. Published from this repository's `main`, at
-   `https://tbc159.github.io/NostrMediaClient/`; a separate `NostrPad-Beta`
-   repository may follow (the workflow takes the base URL from the
-   repository's name, so it needs no change).
+   documents updated. The code moves to the new repository `NostrPad`,
+   whose GitHub Pages workflow publishes `main` at
+   `https://tbc159.github.io/NostrPad/`.
 
-Still to do: the function list's «tested» boxes on the online version.
+The old repository keeps serving the same version at
+`https://tbc159.github.io/NostrMediaClient/`; both sites share the browser's
+storage. Still to do: the function list's «tested» boxes on the new site.
 
 ---
 

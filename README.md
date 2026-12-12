@@ -1,6 +1,9 @@
-# NostrPad (beta)
+# NostrPad
 
-**Live: <https://tbc159.github.io/NostrMediaClient/>**
+All your content — notes, articles, events and multimedia — under your
+control, including its distribution.
+
+**Live (beta): <https://tbc159.github.io/NostrPad/>**
 
 A web client for **publishing your own content on Nostr** — notes, articles,
 calendar events, media and your podcast — rather than for scrolling other
@@ -14,8 +17,10 @@ Every screen lists **only what you published**, and every publish reports what
 each relay actually did with it.
 
 > **Status: beta.** NostrPad is the redesigned continuation of
-> NostrMediaClient, published for now from this repository and at its address.
-> [docs/PROGRESS.md](docs/PROGRESS.md) keeps the honest state of things.
+> NostrMediaClient, which stays online at its old address. Both run on the same
+> domain, so what one saved in your browser — signed-in identities, drafts,
+> settings — the other finds too. [docs/PROGRESS.md](docs/PROGRESS.md) keeps
+> the honest state of things.
 
 ## What it does today
 
@@ -87,8 +92,8 @@ The repository pins both: [`.nvmrc`](.nvmrc) and the `packageManager` field in
 ## Installation
 
 ```bash
-git clone https://github.com/Tbc159/NostrMediaClient.git
-cd NostrMediaClient
+git clone https://github.com/Tbc159/NostrPad.git
+cd NostrPad
 pnpm install
 cp .env.example .env      # then edit it, see below
 ```
@@ -252,7 +257,7 @@ use. That trade-off is deliberate and explained in the same file.
 ## Contact and support
 
 - **Issues and commercial enquiries**:
-  <https://github.com/Tbc159/NostrMediaClient/issues>
+  <https://github.com/Tbc159/NostrPad/issues>
 - **On Nostr**: `npub…` <!-- fill in with your npub -->
 - **Zaps**: `you@example.com` <!-- fill in with your Lightning address -->
 
