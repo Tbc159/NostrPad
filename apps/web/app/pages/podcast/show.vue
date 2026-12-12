@@ -112,13 +112,13 @@ function togliPodcast(hex: string): void {
   podcastDiCuiSonoAutore.value = podcastDiCuiSonoAutore.value.filter((p) => p !== hex)
 }
 
-function componiAutore(): void {
+function componiAutore(): boolean {
   const definizione = getKindDefinition(10064)
   if (!definizione) {
     bozzaAutore.errore.value = 'Kind 10064?'
-    return
+    return false
   }
-  bozzaAutore.costruisci(
+  return bozzaAutore.costruisci(
     definizione,
     { podcasts: podcastDiCuiSonoAutore.value },
     { aggiuntivi: tagExtraAutore.value },
@@ -478,38 +478,50 @@ async function identitaDaScrivere(feedUrl: string): Promise<string | null> {
   return feedUrl ? podcastGuidPerUrl(feedUrl) : null
 }
 
-async function componiPodcast(): Promise<void> {
+/** The card these fields make, as the kind's definition takes it. */
+function inputPodcast(): Record<string, unknown> {
+  const feedUrl = podcastFeedUrl.value.trim()
+  return {
+    title: podcastTitolo.value.trim(),
+    description: podcastDescrizione.value.trim(),
+    image: podcastImmagine.value.trim(),
+    ...(podcastSiti.value.length ? { websites: podcastSiti.value } : {}),
+    ...(podcastAutori.value.length ? { authors: podcastAutori.value } : {}),
+    ...(podcastCategorie.value.length ? { categories: podcastCategorie.value } : {}),
+    ...(podcastLingua.value.trim() ? { language: podcastLingua.value.trim() } : {}),
+    ...(podcastEmail.value.trim() ? { email: podcastEmail.value.trim() } : {}),
+    ...(podcastEsplicito.value ? { contentWarning: '' } : {}),
+    ...(podcastGuid.value ? { podcastGuid: podcastGuid.value } : {}),
+    ...(feedUrl ? { feedUrl } : {}),
+    ...(podcastAutoreFeed.value.trim() ? { autore: podcastAutoreFeed.value.trim() } : {}),
+    tipo: podcastTipo.value,
+    ...(podcastValore.value ? { valore: podcastValore.value } : {}),
+    persone: podcastPersone.value.filter((p) => p.nome.trim() !== ''),
+    finanziamenti: podcastFinanziamenti.value.filter((f) => f.url.trim() !== ''),
+  }
+}
+
+/** The card as it would go out now, for the preview under the form. */
+const anteprimaPodcast = computed(() =>
+  podcastCompleto.value
+    ? bozzaPodcast.prova(getKindDefinition(10154), inputPodcast(), {
+        aggiuntivi: tagExtraPodcast.value,
+      })
+    : null,
+)
+
+async function componiPodcast(): Promise<boolean> {
   const definizione = getKindDefinition(10154)
   if (!definizione) {
     bozzaPodcast.errore.value = 'Kind 10154?'
-    return
+    return false
   }
-  const feedUrl = podcastFeedUrl.value.trim()
-  if (!podcastGuid.value) podcastGuid.value = await identitaDaScrivere(feedUrl)
+  if (!podcastGuid.value) podcastGuid.value = await identitaDaScrivere(podcastFeedUrl.value.trim())
   // NIP-F4 wants the description and the image: the `build` refuses them
   // empty, and the form asks for them first instead of letting the error arrive.
-  bozzaPodcast.costruisci(
-    definizione,
-    {
-      title: podcastTitolo.value.trim(),
-      description: podcastDescrizione.value.trim(),
-      image: podcastImmagine.value.trim(),
-      ...(podcastSiti.value.length ? { websites: podcastSiti.value } : {}),
-      ...(podcastAutori.value.length ? { authors: podcastAutori.value } : {}),
-      ...(podcastCategorie.value.length ? { categories: podcastCategorie.value } : {}),
-      ...(podcastLingua.value.trim() ? { language: podcastLingua.value.trim() } : {}),
-      ...(podcastEmail.value.trim() ? { email: podcastEmail.value.trim() } : {}),
-      ...(podcastEsplicito.value ? { contentWarning: '' } : {}),
-      ...(podcastGuid.value ? { podcastGuid: podcastGuid.value } : {}),
-      ...(feedUrl ? { feedUrl } : {}),
-      ...(podcastAutoreFeed.value.trim() ? { autore: podcastAutoreFeed.value.trim() } : {}),
-      tipo: podcastTipo.value,
-      ...(podcastValore.value ? { valore: podcastValore.value } : {}),
-      persone: podcastPersone.value.filter((p) => p.nome.trim() !== ''),
-      finanziamenti: podcastFinanziamenti.value.filter((f) => f.url.trim() !== ''),
-    },
-    { aggiuntivi: tagExtraPodcast.value },
-  )
+  return bozzaPodcast.costruisci(definizione, inputPodcast(), {
+    aggiuntivi: tagExtraPodcast.value,
+  })
 }
 
 /**
@@ -620,7 +632,7 @@ const podcastCompleto = computed(
           :title="t('show.card.title')"
           :subtitle="t('show.card.subtitle')"
         >
-          <form class="flex flex-col gap-4" @submit.prevent="componiPodcast">
+          <form class="flex flex-col gap-4" @submit.prevent>
             <BaseField v-slot="{ id, describedBy }" :label="t('show.card.name')" required>
               <BaseInput :id="id" v-model="podcastTitolo" :described-by="describedBy" />
             </BaseField>
@@ -839,24 +851,23 @@ const podcastCompleto = computed(
               :da-evento-esistente="haPodcast"
             />
 
-            <div class="flex flex-wrap gap-2">
-              <BaseButton type="submit" variant="primario" :disabled="!podcastCompleto">
-                {{ t('compose.compose') }}
-              </BaseButton>
+            <EventPreview
+              :template="
+                bozzaPodcast.firmato.value ? bozzaPodcast.template.value : anteprimaPodcast
+              "
+              :firmato="bozzaPodcast.firmato.value"
+              chiuso
+            />
+
+            <PublishBar
+              :bozza="bozzaPodcast"
+              :componi="componiPodcast"
+              :disabled="!podcastCompleto"
+              :label="t('show.card.signPublish')"
+              @restart="bozzaPodcast.azzera()"
+            >
               <BaseButton
-                v-if="bozzaPodcast.template.value && !bozzaPodcast.pubblicato.value"
-                variant="primario"
-                :loading="bozzaPodcast.inCorso.value || bozzaPodcast.invio.inCorso.value"
-                :disabled="!identita.puoFirmare"
-                @click="bozzaPodcast.firmaEPubblica()"
-              >
-                {{ bozzaPodcast.firmato.value ? t('compose.publish') : t('show.card.signPublish') }}
-              </BaseButton>
-              <BaseButton
-                v-if="
-                  schedaDaRidistribuire &&
-                  !(bozzaPodcast.template.value && !bozzaPodcast.pubblicato.value)
-                "
+                v-if="schedaDaRidistribuire"
                 variant="fantasma"
                 :loading="ridistribuzionePodcast.inCorso.value"
                 :title="t('show.card.redistributeInfo')"
@@ -864,7 +875,7 @@ const podcastCompleto = computed(
               >
                 {{ t('show.card.redistribute') }}
               </BaseButton>
-            </div>
+            </PublishBar>
 
             <p
               v-if="ridistribuzionePodcast.esiti.value.length"
@@ -875,16 +886,6 @@ const podcastCompleto = computed(
             </p>
             <BaseAlert v-if="ridistribuzionePodcast.errore.value" tono="pericolo">
               {{ ridistribuzionePodcast.errore.value }}
-            </BaseAlert>
-
-            <EventPreview
-              v-if="bozzaPodcast.template.value"
-              :template="bozzaPodcast.template.value"
-              :firmato="bozzaPodcast.firmato.value"
-            />
-            <PublishProgress :invio="bozzaPodcast.invio" />
-            <BaseAlert v-if="bozzaPodcast.errore.value" tono="pericolo">
-              {{ bozzaPodcast.errore.value }}
             </BaseAlert>
             <PublishResult
               v-if="bozzaPodcast.invio.esito.value"
@@ -909,7 +910,7 @@ const podcastCompleto = computed(
         </BaseCard>
 
         <BaseCard :title="t('show.author.title')" :subtitle="t('show.author.subtitle')">
-          <form class="flex flex-col gap-4" @submit.prevent="componiAutore">
+          <form class="flex flex-col gap-4" @submit.prevent>
             <ul v-if="podcastDiCuiSonoAutore.length" class="flex flex-col gap-1 text-sm">
               <li
                 v-for="p in podcastDiCuiSonoAutore"
@@ -947,29 +948,13 @@ const podcastCompleto = computed(
               :da-evento-esistente="podcastDiCuiSonoAutore.length > 0"
             />
 
-            <div class="flex flex-wrap gap-2">
-              <BaseButton
-                type="submit"
-                variant="primario"
-                :disabled="!podcastDiCuiSonoAutore.length"
-              >
-                {{ t('compose.compose') }}
-              </BaseButton>
-              <BaseButton
-                v-if="bozzaAutore.template.value && !bozzaAutore.pubblicato.value"
-                variant="primario"
-                :loading="bozzaAutore.inCorso.value || bozzaAutore.invio.inCorso.value"
-                :disabled="!identita.puoFirmare"
-                @click="bozzaAutore.firmaEPubblica()"
-              >
-                {{ bozzaAutore.firmato.value ? t('compose.publish') : t('show.author.confirm') }}
-              </BaseButton>
-            </div>
-
-            <PublishProgress :invio="bozzaAutore.invio" />
-            <BaseAlert v-if="bozzaAutore.errore.value" tono="pericolo">
-              {{ bozzaAutore.errore.value }}
-            </BaseAlert>
+            <PublishBar
+              :bozza="bozzaAutore"
+              :componi="componiAutore"
+              :disabled="!podcastDiCuiSonoAutore.length"
+              :label="t('show.author.confirm')"
+              @restart="bozzaAutore.azzera()"
+            />
             <PublishResult
               v-if="bozzaAutore.invio.esito.value"
               :esito="bozzaAutore.invio.esito.value"

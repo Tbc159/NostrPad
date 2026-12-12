@@ -13,7 +13,7 @@ import type { EventDraft } from '~/composables/useEventDraft'
 const props = defineProps({
   bozza: { type: Object as PropType<EventDraft>, required: true },
   /** Builds the event from the form (`bozza.costruisci`); false when the kind refuses it. */
-  componi: { type: Function as PropType<() => boolean>, required: true },
+  componi: { type: Function as PropType<() => boolean | Promise<boolean>>, required: true },
   disabled: { type: Boolean, default: false },
   label: { type: String, default: '' },
 })
@@ -24,7 +24,7 @@ const identita = useIdentity()
 const signIn = useSignIn()
 
 async function pubblica(): Promise<void> {
-  if (!props.componi()) return
+  if (!(await props.componi())) return
   await props.bozza.firmaEPubblica()
 }
 </script>
