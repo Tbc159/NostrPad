@@ -1,4 +1,11 @@
-import { loadEventById, loadReplaceable, type NostrEvent } from '@nmc/nostr-core'
+import {
+  loadEventById,
+  loadReplaceable,
+  sorgentiDellAutore,
+  type NostrEvent,
+} from '@nmc/nostr-core'
+
+import { useSincronizzazione } from '~/stores/sincronizzazione'
 
 /**
  * Fetches an already published event from the relays, to reopen it in a form.
@@ -26,8 +33,19 @@ export function useEventoEsistente() {
   const caricamento = ref(false)
   const errore = ref<string | null>(null)
 
-  /** The read relays plus the write ones: it is on the latter that the event ended up. */
-  const sorgenti = computed(() => [...config.value.readRelays, ...config.value.writeRelays])
+  const liste = useSincronizzazione()
+
+  /**
+   * Where to look: this device's read and write relays, the indexers, and —
+   * for the active key's own events — the relays of its published list. That
+   * list is waited for: on a new device the relays in force are still the
+   * defaults, and the profile is on the user's own.
+   */
+  async function sorgentiPer(pubkey: string | null): Promise<string[]> {
+    if (!pubkey || pubkey !== identita.pubkey) return sorgentiDellAutore(config.value)
+    await liste.attendi(pubkey)
+    return sorgentiDellAutore(config.value, liste.relayDellaChiave)
+  }
 
   /**
    * The latest version of a replaceable/addressable.
@@ -48,7 +66,7 @@ export function useEventoEsistente() {
     try {
       const trovato = await loadReplaceable(
         pool,
-        sorgenti.value,
+        await sorgentiPer(pubkey),
         {
           kind,
           pubkey,
@@ -74,7 +92,9 @@ export function useEventoEsistente() {
     caricamento.value = true
     errore.value = null
     try {
-      const trovato = await loadEventById(pool, sorgenti.value, id, { timeoutMs: 8000 })
+      const trovato = await loadEventById(pool, await sorgentiPer(identita.pubkey), id, {
+        timeoutMs: 8000,
+      })
       evento.value = trovato
       if (!trovato) errore.value = t('existing.notFound')
       return trovato

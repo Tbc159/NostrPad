@@ -138,8 +138,34 @@ export const useSincronizzazione = defineStore('sincronizzazione', () => {
     perChiave.value = null
   }
 
+  /** The reading under way or last finished, and the key it is for. */
+  let corrente: { pubkey: string; promessa: Promise<void> } | null = null
+
   /** Reads the active key's lists, and takes them when nothing newer is here. */
-  async function leggi(): Promise<void> {
+  function leggi(): Promise<void> {
+    const pubkey = identita.pubkey
+    const promessa = leggiOra()
+    if (pubkey) corrente = { pubkey, promessa }
+    return promessa
+  }
+
+  /**
+   * Waits until the key's lists have been read, starting the reading if
+   * nobody has yet. Whoever looks for the key's own events needs its relays
+   * first: on a new device the profile is on those, not on the defaults.
+   */
+  async function attendi(pubkey: string): Promise<void> {
+    if (perChiave.value === pubkey && !inLettura.value) return
+    if (corrente?.pubkey === pubkey) return corrente.promessa
+    if (identita.pubkey === pubkey) return leggi()
+  }
+
+  /** The relays the active key published in its kind 10002, once read; empty before. */
+  const relayDellaChiave = computed(() =>
+    perChiave.value && perChiave.value === identita.pubkey ? (pubblicate.value.relay ?? []) : [],
+  )
+
+  async function leggiOra(): Promise<void> {
     const pubkey = identita.pubkey
     const cfg = configurazione.config
     if (!pool || !pubkey || !cfg) return
@@ -268,7 +294,9 @@ export const useSincronizzazione = defineStore('sincronizzazione', () => {
     () => identita.pubkey,
     (pubkey) => {
       if (pubkey !== perChiave.value) azzera()
-      if (pubkey) void leggi()
+      // Somebody waiting for these lists may have started the reading already.
+      const giaInCorso = corrente?.pubkey === pubkey && inLettura.value
+      if (pubkey && !giaInCorso) void leggi()
     },
     { immediate: true },
   )
@@ -283,6 +311,8 @@ export const useSincronizzazione = defineStore('sincronizzazione', () => {
     inPubblicazione,
     esitoPubblicazione: invio.esito,
     leggi,
+    attendi,
+    relayDellaChiave,
     prendi,
     pubblica,
     segnaModifica,

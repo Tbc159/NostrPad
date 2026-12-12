@@ -185,3 +185,27 @@ export function destinazioniLista(
   ].map(normalizza)
   return [...new Set(tutte)]
 }
+
+/**
+ * Where to look for the key's own events — its profile above all.
+ *
+ * A device's read and write relays are not enough: on a new device they are
+ * still the defaults, and the profile is usually somewhere else. So the
+ * search also goes to the relays the key itself published in its kind 10002 —
+ * the write ones first, NIP-65's outbox, where its events are meant to be —
+ * even before this device takes them as its own, and to the indexers, which
+ * keep profiles and lists for every key.
+ */
+export function sorgentiDellAutore(
+  config: Pick<ClientConfig, 'readRelays' | 'writeRelays' | 'indexerRelays'>,
+  pubblicati: readonly VoceRelay[] = [],
+): string[] {
+  const tutte = [
+    ...pubblicati.filter((v) => v.scrittura).map((v) => v.url),
+    ...config.writeRelays,
+    ...config.readRelays,
+    ...pubblicati.map((v) => v.url),
+    ...config.indexerRelays,
+  ].map(normalizza)
+  return [...new Set(tutte)].filter((u) => u.length > 0)
+}
