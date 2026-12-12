@@ -398,7 +398,9 @@
     "add": "Aggiungi",
     "goToCalendar": "Vai al calendario",
     "mayTakeAMoment": "per rileggerlo dai relay. Se non compare subito, il relay può metterci qualche istante.",
-    "addressable": "Gli eventi di calendario sono addressable: ripubblicandoli con lo stesso identificatore {id} il relay sostituisce la versione precedente. È così che funziona la modifica, e per questo l’identificatore non cambia quando correggi un evento."
+    "addressable": "Gli eventi di calendario sono addressable: ripubblicandoli con lo stesso identificatore {id} il relay sostituisce la versione precedente. È così che funziona la modifica, e per questo l’identificatore non cambia quando correggi un evento.",
+    "onDate": "Su una data",
+    "withTime": "Con orario"
   },
   "rsvp": {
     "answer": "Rispondi all’invito",

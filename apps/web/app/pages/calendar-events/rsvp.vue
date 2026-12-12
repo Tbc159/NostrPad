@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { getKindDefinition, newCalendarIdentifier } from '@nmc/nostr-core'
 
-const identita = useIdentity()
 const bozza = useEventDraft()
 const esistente = useEventoEsistente()
 const rotta = useRoute()
@@ -74,28 +73,40 @@ async function riapri(d: string): Promise<void> {
   }
 }
 
-function componi(): void {
+/** The answer these fields make, as the kind's definition takes it. */
+const input = computed(() => ({
+  identifier: identificatore.value,
+  eventAddress: coordinata.value.trim(),
+  status: stato.value,
+  // Availability on a refusal makes no sense and the definition discards
+  // it: it is not even sent.
+  ...(stato.value === 'declined' ? {} : { freebusy: disponibilita.value }),
+  ...(nota.value.trim() ? { note: nota.value.trim() } : {}),
+  // The organiser is to be notified: it is the pubkey inside the coordinate.
+  ...(coordinataValida.value ? { organizer: coordinata.value.split(':')[1] } : {}),
+}))
+
+/** The event as it would go out now, for the preview under the form. */
+const anteprima = computed(() =>
+  coordinataValida.value
+    ? bozza.prova(getKindDefinition(31925), input.value, { aggiuntivi: tagExtra.value })
+    : null,
+)
+
+function componi(): boolean {
   const definizione = getKindDefinition(31925)
   if (!definizione) {
     bozza.errore.value = t('calendar.noKind', { kind: 31925 })
-    return
+    return false
   }
+  return bozza.costruisci(definizione, input.value, { aggiuntivi: tagExtra.value })
+}
 
-  bozza.costruisci(
-    definizione,
-    {
-      identifier: identificatore.value,
-      eventAddress: coordinata.value.trim(),
-      status: stato.value,
-      // Availability on a refusal makes no sense and the definition discards
-      // it: it is not even sent.
-      ...(stato.value === 'declined' ? {} : { freebusy: disponibilita.value }),
-      ...(nota.value.trim() ? { note: nota.value.trim() } : {}),
-      // The organiser is to be notified: it is the pubkey inside the coordinate.
-      ...(coordinataValida.value ? { organizer: coordinata.value.split(':')[1] } : {}),
-    },
-    { aggiuntivi: tagExtra.value },
-  )
+/** After an answer: the form empty, for another invitation. */
+function nuovo(): void {
+  coordinata.value = ''
+  nota.value = ''
+  bozza.azzera()
 }
 </script>
 
@@ -108,7 +119,7 @@ function componi(): void {
         </h1>
         <p class="mt-1 text-[var(--testo-tenue)]">{{ t('rsvp.lead') }}</p>
       </div>
-      <BaseButton to="/calendar-events" variant="fantasma">← {{ t('common.back') }}</BaseButton>
+      <BaseButton to="/calendar-events">← {{ t('nav.calendarEvents') }}</BaseButton>
     </div>
 
     <ClientOnly>
@@ -123,15 +134,10 @@ function componi(): void {
       <BaseAlert v-if="modifica" tono="info">
         {{ t('rsvp.replaces') }}
       </BaseAlert>
-
-      <BaseAlert v-if="identita.motivoNonFirmabile" tono="avviso">
-        {{ identita.motivoNonFirmabile }}
-        <NuxtLink to="/settings" class="underline">{{ t('common.goToSettings') }}</NuxtLink>
-      </BaseAlert>
     </ClientOnly>
 
     <BaseCard>
-      <form class="flex flex-col gap-4" @submit.prevent="componi">
+      <form class="flex flex-col gap-4" @submit.prevent>
         <BaseField
           v-slot="{ id, describedBy }"
           :label="t('rsvp.event')"
@@ -148,15 +154,21 @@ function componi(): void {
 
         <fieldset class="flex flex-col gap-2">
           <legend class="mb-1 text-sm font-semibold">{{ t('rsvp.yourAnswer') }}</legend>
-          <label
-            v-for="r in risposte"
-            :key="r.id"
-            class="superficie flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] p-3"
-            :class="stato === r.id ? 'border-[var(--accento)] bg-[var(--accento-tenue)]' : ''"
-          >
-            <input v-model="stato" type="radio" :value="r.id" />
-            <span class="text-sm">{{ r.testo }}</span>
-          </label>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <label
+              v-for="r in risposte"
+              :key="r.id"
+              class="flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5"
+              :class="
+                stato === r.id
+                  ? 'border-[var(--accento-forte)] bg-[var(--accento-tenue)]'
+                  : 'border-[var(--bordo)] bg-[var(--superficie)]'
+              "
+            >
+              <input v-model="stato" type="radio" :value="r.id" />
+              <strong>{{ r.testo }}</strong>
+            </label>
+          </div>
         </fieldset>
 
         <fieldset v-if="stato !== 'declined'" class="flex flex-col gap-2">
@@ -183,37 +195,27 @@ function componi(): void {
           :da-evento-esistente="modifica"
         />
 
-        <div class="flex flex-wrap gap-2">
-          <BaseButton type="submit" variant="primario" :disabled="!coordinataValida">
-            {{ t('compose.compose') }}
-          </BaseButton>
-          <ClientOnly>
-            <BaseButton
-              v-if="bozza.template.value && !bozza.pubblicato.value"
-              variant="primario"
-              :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
-              :disabled="!identita.puoFirmare"
-              @click="bozza.firmaEPubblica()"
-            >
-              {{ bozza.firmato.value ? t('compose.publish') : t('compose.signAndPublish') }}
-            </BaseButton>
-          </ClientOnly>
-        </div>
+        <ClientOnly>
+          <EventPreview
+            :template="bozza.firmato.value ? bozza.template.value : anteprima"
+            :firmato="bozza.firmato.value"
+            chiuso
+          />
+        </ClientOnly>
 
-        <PublishProgress :invio="bozza.invio" />
-
-        <BaseAlert v-if="bozza.errore.value" tono="pericolo">{{ bozza.errore.value }}</BaseAlert>
+        <PublishBar
+          :bozza="bozza"
+          :componi="componi"
+          :disabled="!coordinataValida"
+          @restart="nuovo"
+        />
       </form>
     </BaseCard>
 
-    <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
-      <PublishResult :esito="bozza.invio.esito.value" />
-    </BaseCard>
-
-    <BaseCard v-if="bozza.template.value" :title="t('compose.event')">
-      <EventPreview :template="bozza.template.value" :firmato="bozza.firmato.value" />
-    </BaseCard>
-
-    <BaseAlert tono="info">{{ t('rsvp.coordinate') }}</BaseAlert>
+    <ClientOnly>
+      <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
+        <PublishResult :esito="bozza.invio.esito.value" />
+      </BaseCard>
+    </ClientOnly>
   </div>
 </template>

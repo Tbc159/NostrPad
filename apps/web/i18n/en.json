@@ -398,7 +398,9 @@
     "add": "Add",
     "goToCalendar": "Go to the calendar",
     "mayTakeAMoment": "to read it back from the relays. If it does not appear at once, the relay may need a moment.",
-    "addressable": "Calendar events are addressable: republishing with the same identifier {id} replaces the previous version. That is how editing works, so the identifier must not change when you correct an event."
+    "addressable": "Calendar events are addressable: republishing with the same identifier {id} replaces the previous version. That is how editing works, so the identifier must not change when you correct an event.",
+    "onDate": "On a date",
+    "withTime": "With a time"
   },
   "rsvp": {
     "answer": "Answer the invitation",
