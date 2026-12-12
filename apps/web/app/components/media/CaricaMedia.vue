@@ -255,13 +255,8 @@ function pesoLeggibile(byte: number): string {
 }
 
 // ─── The event ───────────────────────────────────────────────────────────────
-function componi(): void {
-  const definizione = getKindDefinition(kindScelto.value)
-  if (!definizione) {
-    bozza.errore.value = `Kind ${kindScelto.value}?`
-    return
-  }
-
+/** The event these fields and files make, as the chosen kind's definition takes it. */
+function inputEvento(): Record<string, unknown> | null {
   const allegati = upload.imeta.value
   const comune = {
     ...(listaHashtag.value.length ? { hashtags: listaHashtag.value } : {}),
@@ -271,12 +266,11 @@ function componi(): void {
   }
 
   if (kindScelto.value === 1) {
-    bozza.costruisci(definizione, {
+    return {
       content: descrizione.value.trim(),
       attachments: allegati,
       ...(listaHashtag.value.length ? { hashtags: listaHashtag.value } : {}),
-    })
-    return
+    }
   }
 
   if (kindScelto.value === 54) {
@@ -287,43 +281,61 @@ function componi(): void {
     // does not provide for it, but the apps show it (itunes:duration) and
     // without it the episode's row is left without minutes.
     const durata = audio.find((a) => a.duration !== undefined)?.duration
-    bozza.costruisci(definizione, {
+    return {
       title: titolo.value.trim(),
       content: noteEpisodio.value.trim(),
       description: descrizione.value.trim(),
       ...(immagineEpisodio.value.trim() ? { image: immagineEpisodio.value.trim() } : {}),
-      audio: audio.map((a) => ({ url: a.url, ...(a.mime ? { mime: a.mime } : {}) })),
+      // The size goes with the file, so the feed never has to ask for it.
+      audio: audio.map((a) => ({
+        url: a.url,
+        ...(a.mime ? { mime: a.mime } : {}),
+        ...(a.size ? { size: a.size } : {}),
+      })),
       ...(durata ? { duration: durata } : {}),
       ...datiSerie.value,
-    })
-    return
+    }
   }
 
   if (kindScelto.value === 20) {
-    bozza.costruisci(definizione, {
+    return {
       content: descrizione.value.trim(),
       ...(titolo.value.trim() ? { title: titolo.value.trim() } : {}),
       images: allegati,
       ...comune,
-    })
-    return
+    }
   }
 
   if (kindScelto.value === 21 || kindScelto.value === 22) {
-    bozza.costruisci(definizione, {
+    return {
       content: descrizione.value.trim(),
       title: titolo.value.trim(),
       variants: allegati,
       ...comune,
-    })
-    return
+    }
   }
 
   // 1063: one card per file. The first is composed and how many are left is
   // said, instead of pretending a single event holds them all.
   const primo = allegati[0]
-  if (!primo) return
-  bozza.costruisci(definizione, { content: descrizione.value.trim(), ...primo })
+  return primo ? { content: descrizione.value.trim(), ...primo } : null
+}
+
+/** The event as it would go out now, for the preview under the form. */
+const anteprima = computed(() => {
+  if (!upload.caricati.value.length) return null
+  const input = inputEvento()
+  return input ? bozza.prova(getKindDefinition(kindScelto.value), input) : null
+})
+
+function componi(): boolean {
+  const definizione = getKindDefinition(kindScelto.value)
+  if (!definizione) {
+    bozza.errore.value = `Kind ${kindScelto.value}?`
+    return false
+  }
+  const input = inputEvento()
+  return input ? bozza.costruisci(definizione, input) : false
 }
 
 function ricomincia(): void {
@@ -956,202 +968,224 @@ onMounted(async () => {
 
     <!-- ─────────── 3. The event: an episode, or an optional post ─────────── -->
     <ClientOnly>
-      <BaseCard
+      <div
         v-if="upload.caricati.value.length || (perPodcast && !upload.nessunoSelezionato.value)"
-        :title="perPodcast ? t('uploader.step3Episode') : t('uploader.step3')"
-        :subtitle="perPodcast ? t('uploader.step3EpisodeHint') : t('uploader.step3Hint')"
+        :class="perPodcast ? 'split' : ''"
       >
-        <form class="flex flex-col gap-4" @submit.prevent="componi">
-          <fieldset v-if="!perPodcast" class="flex flex-col gap-2">
-            <legend class="mb-1 font-medium">{{ t('uploader.publishAs') }}</legend>
-            <label
-              v-for="f in formati"
-              :key="f.id"
-              class="superficie flex cursor-pointer gap-3 rounded-xl border p-3"
-              :class="formato === f.id ? 'border-[var(--accento-forte)]' : ''"
-            >
-              <input v-model="formato" type="radio" :value="f.id" class="mt-1" />
-              <span class="flex flex-col">
-                <span class="font-medium">{{ f.etichetta }}</span>
-                <span class="text-sm text-[var(--testo-tenue)]">{{ f.nota }}</span>
-              </span>
-            </label>
-          </fieldset>
+        <BaseCard
+          :title="perPodcast ? t('uploader.step3Episode') : t('uploader.step3')"
+          :subtitle="perPodcast ? t('uploader.step3EpisodeHint') : t('uploader.step3Hint')"
+        >
+          <form class="flex flex-col gap-4" @submit.prevent>
+            <fieldset v-if="!perPodcast" class="flex flex-col gap-2">
+              <legend class="mb-1 font-medium">{{ t('uploader.publishAs') }}</legend>
+              <div class="flex flex-wrap gap-2" role="group">
+                <button
+                  v-for="f in formati"
+                  :key="f.id"
+                  type="button"
+                  class="chip"
+                  :class="{ on: formato === f.id }"
+                  :aria-pressed="formato === f.id"
+                  @click="formato = f.id"
+                >
+                  {{ f.etichetta }}
+                  <span class="ml-1 text-xs opacity-70">{{ f.kind }}</span>
+                </button>
+              </div>
+              <p class="text-sm text-[var(--testo-tenue)]">
+                {{ formati.find((f) => f.id === formato)?.nota }}
+              </p>
+            </fieldset>
 
-          <BaseAlert v-if="formato === 'nota'" tono="info">{{ t('uploader.noteInfo') }}</BaseAlert>
-          <BaseAlert v-else-if="formato === 'file'" tono="avviso">
-            {{ t('uploader.fileInfo') }}
-          </BaseAlert>
-          <BaseAlert v-else-if="formato === 'podcast' && haSchedaPodcast === false" tono="avviso">
-            {{ t('uploader.episode.noCard') }}
-            <NuxtLink to="/podcast/show" class="underline">{{ t('podcast.tabs.show') }}</NuxtLink>
-          </BaseAlert>
+            <BaseAlert v-if="formato === 'nota'" tono="info">
+              {{ t('uploader.noteInfo') }}
+            </BaseAlert>
+            <BaseAlert v-else-if="formato === 'file'" tono="avviso">
+              {{ t('uploader.fileInfo') }}
+            </BaseAlert>
+            <BaseAlert v-else-if="formato === 'podcast' && haSchedaPodcast === false" tono="avviso">
+              {{ t('uploader.episode.noCard') }}
+              <NuxtLink to="/podcast/show" class="underline">{{ t('podcast.tabs.show') }}</NuxtLink>
+            </BaseAlert>
 
-          <BaseField
-            v-if="formato !== 'nota'"
-            v-slot="{ id, describedBy }"
-            :label="t('uploader.title')"
-            :required="['video', 'video-corto', 'podcast'].includes(formato)"
-            :info="
-              formato === 'podcast'
-                ? t('uploader.episode.titleInfo')
-                : formato === 'video' || formato === 'video-corto'
-                  ? t('uploader.videoTitleInfo')
-                  : undefined
-            "
-          >
-            <BaseInput :id="id" v-model="titolo" :described-by="describedBy" />
-          </BaseField>
-
-          <BaseField
-            v-slot="{ id, describedBy }"
-            :label="formato === 'nota' ? t('uploader.noteText') : t('uploader.description')"
-            :required="formato === 'podcast'"
-            :info="formato === 'podcast' ? t('uploader.episode.descriptionInfo') : undefined"
-          >
-            <BaseTextarea :id="id" v-model="descrizione" :rows="3" :described-by="describedBy" />
-          </BaseField>
-
-          <template v-if="formato === 'podcast'">
             <BaseField
+              v-if="formato !== 'nota'"
               v-slot="{ id, describedBy }"
-              :label="t('uploader.episode.notes')"
-              :info="t('uploader.episode.notesInfo')"
+              :label="t('uploader.title')"
+              :required="['video', 'video-corto', 'podcast'].includes(formato)"
+              :info="
+                formato === 'podcast'
+                  ? t('uploader.episode.titleInfo')
+                  : formato === 'video' || formato === 'video-corto'
+                    ? t('uploader.videoTitleInfo')
+                    : undefined
+              "
             >
-              <BaseTextarea :id="id" v-model="noteEpisodio" :rows="4" :described-by="describedBy" />
+              <BaseInput :id="id" v-model="titolo" :described-by="describedBy" />
             </BaseField>
 
-            <div class="grid gap-3 sm:grid-cols-3">
-              <BaseField v-slot="{ id }" :label="t('uploader.episode.number')">
-                <BaseInput :id="id" v-model="numeroEpisodio" type="number" />
-              </BaseField>
-              <BaseField v-slot="{ id }" :label="t('uploader.episode.season')">
-                <BaseInput :id="id" v-model="stagione" type="number" />
-              </BaseField>
-              <BaseField v-slot="{ id }" :label="t('uploader.episode.type')">
-                <BaseSelect :id="id" v-model="tipoEpisodio" :options="tipiEpisodio" />
-              </BaseField>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-2">
+            <BaseField
+              v-slot="{ id, describedBy }"
+              :label="formato === 'nota' ? t('uploader.noteText') : t('uploader.description')"
+              :required="formato === 'podcast'"
+              :info="formato === 'podcast' ? t('uploader.episode.descriptionInfo') : undefined"
+            >
+              <BaseTextarea :id="id" v-model="descrizione" :rows="3" :described-by="describedBy" />
+            </BaseField>
+
+            <template v-if="formato === 'podcast'">
               <BaseField
-                v-slot="{ id }"
-                :label="t('uploader.episode.firstPublished')"
-                :info="t('uploader.episode.firstPublishedInfo')"
+                v-slot="{ id, describedBy }"
+                :label="t('uploader.episode.notes')"
+                :info="t('uploader.episode.notesInfo')"
               >
-                <BaseDatePicker :id="id" v-model="primaGiorno" />
+                <BaseTextarea
+                  :id="id"
+                  v-model="noteEpisodio"
+                  :rows="4"
+                  :described-by="describedBy"
+                />
               </BaseField>
-              <BaseField v-if="primaGiorno" v-slot="{ id }" :label="t('uploader.episode.time')">
-                <BaseTimePicker :id="id" v-model="primaOra" />
-              </BaseField>
+
+              <div class="grid gap-3 sm:grid-cols-3">
+                <BaseField v-slot="{ id }" :label="t('uploader.episode.number')">
+                  <BaseInput :id="id" v-model="numeroEpisodio" type="number" />
+                </BaseField>
+                <BaseField v-slot="{ id }" :label="t('uploader.episode.season')">
+                  <BaseInput :id="id" v-model="stagione" type="number" />
+                </BaseField>
+                <BaseField v-slot="{ id }" :label="t('uploader.episode.type')">
+                  <BaseSelect :id="id" v-model="tipoEpisodio" :options="tipiEpisodio" />
+                </BaseField>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <BaseField
+                  v-slot="{ id }"
+                  :label="t('uploader.episode.firstPublished')"
+                  :info="t('uploader.episode.firstPublishedInfo')"
+                >
+                  <BaseDatePicker :id="id" v-model="primaGiorno" />
+                </BaseField>
+                <BaseField v-if="primaGiorno" v-slot="{ id }" :label="t('uploader.episode.time')">
+                  <BaseTimePicker :id="id" v-model="primaOra" />
+                </BaseField>
+              </div>
+            </template>
+
+            <BaseField
+              v-slot="{ id, describedBy }"
+              label="Hashtag"
+              :info="t('uploader.hashtagInfo')"
+            >
+              <BaseInput :id="id" v-model="hashtag" :described-by="describedBy" />
+            </BaseField>
+
+            <div v-if="formato !== 'nota' && formato !== 'podcast'" class="flex flex-col gap-2">
+              <label class="flex items-center gap-2">
+                <input v-model="conAvviso" type="checkbox" />
+                {{ t('uploader.sensitive') }}
+              </label>
+              <BaseInput
+                v-if="conAvviso"
+                v-model="avvisoContenuto"
+                :placeholder="t('uploader.sensitiveReason')"
+              />
             </div>
 
-            <MediaCopertinaQuadrata
-              v-model="immagineEpisodio"
-              :label="t('uploader.episode.image')"
-              :hint="t('uploader.episode.imageHint')"
-            />
-          </template>
+            <BaseAlert v-if="formato === 'file' && upload.caricati.value.length > 1" tono="info">
+              {{ t('uploader.oneFilePerCard', { n: upload.caricati.value.length - 1 }) }}
+            </BaseAlert>
 
-          <BaseField v-slot="{ id, describedBy }" label="Hashtag" :info="t('uploader.hashtagInfo')">
-            <BaseInput :id="id" v-model="hashtag" :described-by="describedBy" />
-          </BaseField>
+            <BaseAlert
+              v-if="formato === 'podcast' && !completezza.pronta && upload.caricati.value.length"
+              tono="avviso"
+            >
+              {{ t('uploader.episode.missing', { list: mancanti.join(', ') }) }}
+            </BaseAlert>
 
-          <div v-if="formato !== 'nota' && formato !== 'podcast'" class="flex flex-col gap-2">
-            <label class="flex items-center gap-2">
-              <input v-model="conAvviso" type="checkbox" />
-              {{ t('uploader.sensitive') }}
-            </label>
-            <BaseInput
-              v-if="conAvviso"
-              v-model="avvisoContenuto"
-              :placeholder="t('uploader.sensitiveReason')"
-            />
-          </div>
+            <ClientOnly>
+              <EventPreview
+                :template="bozza.firmato.value ? bozza.template.value : anteprima"
+                :firmato="bozza.firmato.value"
+                chiuso
+              />
+            </ClientOnly>
 
-          <BaseAlert v-if="formato === 'file' && upload.caricati.value.length > 1" tono="info">
-            {{ t('uploader.oneFilePerCard', { n: upload.caricati.value.length - 1 }) }}
-          </BaseAlert>
-
-          <BaseAlert
-            v-if="formato === 'podcast' && !completezza.pronta && upload.caricati.value.length"
-            tono="avviso"
-          >
-            {{ t('uploader.episode.missing', { list: mancanti.join(', ') }) }}
-          </BaseAlert>
-
-          <div class="flex flex-wrap gap-2">
-            <BaseButton
-              type="submit"
-              variant="primario"
+            <PublishBar
+              :bozza="bozza"
+              :componi="componi"
               :disabled="
                 !upload.caricati.value.length || (formato === 'podcast' && !completezza.pronta)
               "
+              @restart="ricomincia"
             >
-              {{ t('compose.compose') }}
-            </BaseButton>
-            <BaseButton
-              v-if="bozza.template.value && !bozza.pubblicato.value"
-              variant="primario"
-              :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
-              :disabled="!identita.puoFirmare"
-              @click="bozza.firmaEPubblica()"
+              <BaseButton
+                v-if="formato === 'podcast' && !bozza.pubblicato.value"
+                @click="salvaBozza"
+              >
+                {{ t('uploader.saveDraft') }}
+              </BaseButton>
+            </PublishBar>
+
+            <p
+              v-if="formato === 'podcast' && nonAncoraCaricati"
+              class="text-sm text-[var(--testo-tenue)]"
             >
-              {{ bozza.firmato.value ? t('compose.publish') : t('compose.signAndPublish') }}
-            </BaseButton>
-            <template v-if="formato === 'podcast'">
-              <BaseButton @click="salvaBozza">{{ t('uploader.saveDraft') }}</BaseButton>
-            </template>
-          </div>
+              {{ t('uploader.notInDraft', { n: nonAncoraCaricati }) }}
+            </p>
+            <BaseBadge v-if="bozzaSalvata && formato === 'podcast'" tono="successo">
+              {{ t('uploader.draftSaved') }} ·
+              <NuxtLink to="/podcast/episodes" class="underline">
+                {{ t('episodes.drafts') }}
+              </NuxtLink>
+            </BaseBadge>
 
-          <p
-            v-if="formato === 'podcast' && nonAncoraCaricati"
-            class="text-sm text-[var(--testo-tenue)]"
-          >
-            {{ t('uploader.notInDraft', { n: nonAncoraCaricati }) }}
-          </p>
-          <BaseBadge v-if="bozzaSalvata && formato === 'podcast'" tono="successo">
-            {{ t('uploader.draftSaved') }} ·
-            <NuxtLink to="/podcast/episodes" class="underline">{{ t('episodes.drafts') }}</NuxtLink>
-          </BaseBadge>
-
-          <!--
+            <!--
             The proposal: the same data as the draft, written to a file.
             Whoever imports it sees the files already on Blossom and signs with
             their key — the way to have an episode published by the podcast's
             key without that key being in this browser.
           -->
-          <details v-if="formato === 'podcast'" class="superficie rounded-xl border p-3">
-            <summary class="cursor-pointer font-medium">{{ t('uploader.proposal.title') }}</summary>
-            <div class="mt-3 flex flex-col gap-3">
-              <p class="text-sm text-[var(--testo-tenue)]">{{ t('uploader.proposal.explain') }}</p>
-              <BaseField
-                v-slot="{ id, describedBy }"
-                :label="t('uploader.proposal.forKey')"
-                :info="t('uploader.proposal.forKeyInfo')"
-              >
-                <BaseInput
-                  :id="id"
-                  v-model="perChiaveProposta"
-                  placeholder="npub1…"
-                  :described-by="describedBy"
-                />
-              </BaseField>
-              <BaseButton class="w-fit" @click="esportaProposta">
-                {{ t('uploader.proposal.export') }}
-              </BaseButton>
-            </div>
-          </details>
+            <details v-if="formato === 'podcast'" class="superficie rounded-xl border p-3">
+              <summary class="cursor-pointer font-medium">
+                {{ t('uploader.proposal.title') }}
+              </summary>
+              <div class="mt-3 flex flex-col gap-3">
+                <p class="text-sm text-[var(--testo-tenue)]">
+                  {{ t('uploader.proposal.explain') }}
+                </p>
+                <BaseField
+                  v-slot="{ id, describedBy }"
+                  :label="t('uploader.proposal.forKey')"
+                  :info="t('uploader.proposal.forKeyInfo')"
+                >
+                  <BaseInput
+                    :id="id"
+                    v-model="perChiaveProposta"
+                    placeholder="npub1…"
+                    :described-by="describedBy"
+                  />
+                </BaseField>
+                <BaseButton class="w-fit" @click="esportaProposta">
+                  {{ t('uploader.proposal.export') }}
+                </BaseButton>
+              </div>
+            </details>
 
-          <EventPreview
-            v-if="bozza.template.value"
-            :template="bozza.template.value"
-            :firmato="bozza.firmato.value"
+            <PublishResult v-if="bozza.invio.esito.value" :esito="bozza.invio.esito.value" />
+          </form>
+        </BaseCard>
+
+        <!-- The episode's own image, beside the form as in the mockup. -->
+        <BaseCard v-if="perPodcast">
+          <MediaCopertinaQuadrata
+            v-model="immagineEpisodio"
+            :label="t('uploader.episode.image')"
+            :hint="t('uploader.episode.imageHint')"
           />
-          <PublishProgress :invio="bozza.invio" />
-          <BaseAlert v-if="bozza.errore.value" tono="pericolo">{{ bozza.errore.value }}</BaseAlert>
-          <PublishResult v-if="bozza.invio.esito.value" :esito="bozza.invio.esito.value" />
-        </form>
-      </BaseCard>
+        </BaseCard>
+      </div>
 
       <!-- After an episode: the feed has to be rebuilt for the apps to see it. -->
       <BaseCard v-if="episodioPubblicato && propostaFeed" :title="t('episodes.updateFeed.title')">
@@ -1168,3 +1202,17 @@ onMounted(async () => {
     </ClientOnly>
   </div>
 </template>
+
+<style scoped>
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>
