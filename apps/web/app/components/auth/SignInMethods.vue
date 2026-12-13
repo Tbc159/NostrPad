@@ -280,7 +280,12 @@ function readOnly(): void {
           <div v-if="invite" class="flex flex-wrap items-start gap-4">
             <!-- eslint-disable-next-line vue/no-v-html -- an SVG made here from our own address -->
             <div class="qr" role="img" :aria-label="t('signIn.qrLabel')" v-html="qr" />
-            <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+            <!--
+              A starting width, not flex-1: with a basis of zero the column
+              never wraps, and on a phone it shrank beside the code to a word
+              per line. With 14rem it goes under the code when there is no room.
+            -->
+            <div class="flex min-w-0 grow basis-56 flex-col gap-2 text-sm">
               <p>{{ t('signIn.qrHow') }}</p>
               <p class="flex items-center gap-2 text-[var(--testo-tenue)]" aria-live="polite">
                 <span
