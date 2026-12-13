@@ -123,11 +123,19 @@ onBeforeUnmount(() => {
   stopWatching()
 })
 
+/*
+ * Every wait owns its controller, and touches the page only while it is still
+ * the current one. «Show a new code» aborts the old wait and starts another
+ * at once; the old one's rejection arrives a moment later, and it used to
+ * read the *new* controller — not aborted — take its own abort for a failure,
+ * show «Aborted» and wipe the code just made. Every click repeated it.
+ */
 async function startInvite(): Promise<void> {
   stopInvite()
   if (!pool) return void (error.value = t('publish.noPool'))
+  let invito: InvitoConnessione
   try {
-    invite.value = invitoNostrConnect({
+    invito = invitoNostrConnect({
       pool,
       relays: nip46Relays,
       nome: 'NostrPad',
@@ -138,32 +146,39 @@ async function startInvite(): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e)
     return
   }
-  abort = new AbortController()
+  const mio = new AbortController()
+  abort = mio
+  invite.value = invito
+  const corrente = (): boolean => abort === mio && !mio.signal.aborted
   waiting.value = true
   error.value = null
   startWatching()
   try {
-    const session = await invite.value.attendi(abort.signal, () => {
+    const session = await invito.attendi(mio.signal, () => {
+      if (!corrente()) return
       answered.value = true
       noAnswer.value = false
     })
+    if (!corrente()) return
     identita.accediConFirmatarioRemoto(session)
     invite.value = null
     emit('done')
   } catch (e) {
-    // Closing the dialog or choosing another method aborts the wait: not an error.
-    if (!abort?.signal.aborted) {
-      error.value =
-        e instanceof ChiaveNonRicevuta
-          ? t('signIn.noKey')
-          : e instanceof Error
-            ? e.message
-            : String(e)
-      invite.value = null
-    }
+    // Aborted — a new code, another method, the dialog closed — or replaced: not an error.
+    if (!corrente()) return
+    error.value =
+      e instanceof ChiaveNonRicevuta
+        ? t('signIn.noKey')
+        : e instanceof Error
+          ? e.message
+          : String(e)
+    invite.value = null
   } finally {
-    waiting.value = false
-    stopWatching()
+    if (abort === mio) {
+      abort = null
+      waiting.value = false
+      stopWatching()
+    }
   }
 }
 
@@ -171,6 +186,7 @@ function stopInvite(): void {
   abort?.abort()
   abort = null
   invite.value = null
+  waiting.value = false
   stopWatching()
 }
 onBeforeUnmount(stopInvite)
