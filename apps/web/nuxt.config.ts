@@ -18,6 +18,16 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   app: {
+    /*
+     * The built files' folder, renamed from the default `_nuxt`.
+     *
+     * On 2026-12-13 GitHub Pages served part of a deployment as empty files —
+     * 200, zero bytes — and republishing the same files changed nothing: the
+     * new deployment never replaced the broken one. New addresses force a
+     * real upload, and leave behind the empty copies that the CDN and the
+     * browsers keep for ten minutes.
+     */
+    buildAssetsDir: '/_app/',
     head: {
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg`.replace(/\/{2,}/g, '/') },
