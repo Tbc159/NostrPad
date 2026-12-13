@@ -51,6 +51,23 @@ const puoComporre = computed(
 
 const modifica = computed(() => primaPubblicazione.value !== null)
 
+/**
+ * The identifier of the article as it stands on the relays: found there on
+ * reopening, or just published from this page. `null` for an article never
+ * published — a draft does not count, whatever date it carries.
+ */
+const dSuiRelay = ref<string | null>(null)
+
+/**
+ * True when publishing replaces an article readers can already see: the same
+ * identifier as the one on the relays. Only then does the page speak of
+ * editing and of republishing. A draft never published «publishes», and a
+ * changed identifier makes a new article, not a new version of the old one.
+ */
+const ripubblicazione = computed(
+  () => dSuiRelay.value !== null && dSuiRelay.value === identificatore.value,
+)
+
 /** The article's tags that this form does not write, kept to the letter. */
 const nomiDelForm = ['d', 'title', 'summary', 'image', 'published_at', 't', 'client']
 const conservati = useTagConservati(nomiDelForm)
@@ -134,6 +151,7 @@ function nuovo(): void {
   fonteAperta.value = null
   trovate = {}
   identificatoreAperto = ''
+  dSuiRelay.value = null
   bozzeTolte.value = false
   void navigateTo('/long-articles/new', { replace: true })
 }
@@ -363,6 +381,7 @@ async function riapri(d: string, preferita?: FonteArticolo): Promise<void> {
   const pubblicata = await esistente.perCoordinata(30023, d)
   // A draft never published is not a failure: the relays have nothing yet.
   if (!pubblicata && (locale || cifrata)) esistente.errore.value = null
+  dSuiRelay.value = pubblicata ? d : null
 
   trovate = {
     ...(locale ? { locale } : {}),
@@ -438,6 +457,7 @@ watch(
     // following the title — a typo fixed in the title would otherwise make a
     // second article — and the first publication is the one just signed.
     identificatoreManuale.value = true
+    dSuiRelay.value = bozza.firmato.value?.tags.find((tag) => tag[0] === 'd')?.[1] ?? null
     if (primaPubblicazione.value === null) {
       const firmata = bozza.firmato.value?.tags.find((tag) => tag[0] === 'published_at')?.[1]
       const data = Number.parseInt(firmata ?? '', 10)
@@ -453,7 +473,7 @@ watch(
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-3xl font-bold tracking-tight">
-          {{ modifica ? t('articles.editTitle') : t('articles.new') }}
+          {{ ripubblicazione ? t('articles.editTitle') : t('articles.new') }}
         </h1>
         <p class="mt-1 text-[var(--testo-tenue)]">{{ t('articles.editorLead') }}</p>
       </div>
@@ -565,7 +585,7 @@ watch(
             <EventTagAggiuntivi
               v-model="tagExtra"
               :nomi-del-form="nomiDelForm"
-              :da-evento-esistente="modifica"
+              :da-evento-esistente="dSuiRelay !== null"
             />
 
             <ClientOnly>
@@ -580,7 +600,7 @@ watch(
               :bozza="bozza"
               :componi="componi"
               :disabled="!puoComporre"
-              :label="modifica ? t('articles.signAndRepublish') : ''"
+              :label="ripubblicazione ? t('articles.signAndRepublish') : ''"
               :ripubblica="modificatoDopo"
               @restart="nuovo"
             >
