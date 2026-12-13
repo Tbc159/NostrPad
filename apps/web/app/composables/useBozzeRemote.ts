@@ -245,6 +245,9 @@ export function useBozzeRemote() {
   })
 
   onMounted(async () => {
+    // The layout restores the identity after the page has mounted: without
+    // this wait, a direct load would look for nobody's drafts and find none.
+    await identita.attendiRipristino()
     await carica()
     risolviPronte()
   })

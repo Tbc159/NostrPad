@@ -59,6 +59,9 @@ export function useEventoEsistente() {
     identificatore?: string,
     autore?: string,
   ): Promise<NostrEvent | null> {
+    // Called from a page's `onMounted`, it would otherwise run before the
+    // layout has restored the identity, and find nobody to look for.
+    await identita.attendiRipristino()
     const pubkey = autore ?? identita.pubkey
     if (!pool || !pubkey) return null
     caricamento.value = true
@@ -88,6 +91,7 @@ export function useEventoEsistente() {
   }
 
   async function perId(id: string): Promise<NostrEvent | null> {
+    await identita.attendiRipristino()
     if (!pool) return null
     caricamento.value = true
     errore.value = null

@@ -16,6 +16,12 @@ const props = defineProps({
   componi: { type: Function as PropType<() => boolean | Promise<boolean>>, required: true },
   disabled: { type: Boolean, default: false },
   label: { type: String, default: '' },
+  /**
+   * The form has changed since the event went out: the main button comes
+   * back, so a correction is published from the same page. Without it, the
+   * only way on after a publication is «another», which empties the form.
+   */
+  ripubblica: { type: Boolean, default: false },
 })
 const emit = defineEmits<{ restart: [] }>()
 
@@ -50,7 +56,7 @@ async function pubblica(): Promise<void> {
       <div class="flex flex-wrap items-center gap-2">
         <template v-if="identita.puoFirmare">
           <BaseButton
-            v-if="!bozza.pubblicato.value"
+            v-if="!bozza.pubblicato.value || ripubblica"
             variant="primario"
             :loading="bozza.inCorso.value || bozza.invio.inCorso.value"
             :disabled="disabled"
@@ -58,7 +64,11 @@ async function pubblica(): Promise<void> {
           >
             {{ label || t('compose.signAndPublish') }}
           </BaseButton>
-          <BaseButton v-else variant="primario" @click="emit('restart')">
+          <BaseButton
+            v-if="bozza.pubblicato.value"
+            :variant="ripubblica ? 'secondario' : 'primario'"
+            @click="emit('restart')"
+          >
             {{ t('publishBar.another') }}
           </BaseButton>
         </template>

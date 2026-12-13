@@ -48,6 +48,9 @@ let chiaveInMemoria: SecretKey | null = null
  */
 let sessioneRemota: SessioneRemota | null = null
 
+/** The longest a page waits for the layout to restore the identity. */
+const ATTESA_RIPRISTINO_MS = 3000
+
 const CHIAVE_STORAGE = 'nmc.identita'
 /** Every identity used in this browser, the active one included. */
 const CHIAVE_SALVATE = 'nmc.identita-salvate'
@@ -269,8 +272,41 @@ export const useIdentity = defineStore('identity', () => {
     return estensioneDisponibile.value
   }
 
+  /*
+   * The moment the saved identity has been read back.
+   *
+   * The layouts restore it in their `onMounted`, and Vue mounts the children
+   * first: a page that looks at the identity in its own `onMounted` finds
+   * none yet, on every direct load or reload of its address. Whoever needs it
+   * at start-up waits for this instead of concluding there is nobody.
+   */
+  let risolviRipristino: () => void = () => {}
+  const ripristinata = new Promise<void>((risolvi) => {
+    risolviRipristino = risolvi
+  })
+  /**
+   * On the server there is nothing to restore. In the browser a page outside
+   * the layouts would wait for ever, so after a few seconds it goes on with
+   * what there is.
+   */
+  function attendiRipristino(): Promise<void> {
+    if (!import.meta.client) return Promise.resolve()
+    return Promise.race([
+      ripristinata,
+      new Promise<void>((risolvi) => setTimeout(risolvi, ATTESA_RIPRISTINO_MS)),
+    ])
+  }
+
   /** Reloads the saved state. To be called at start-up, on the client side. */
   function ripristina(): void {
+    try {
+      leggiStatoSalvato()
+    } finally {
+      risolviRipristino()
+    }
+  }
+
+  function leggiStatoSalvato(): void {
     // A couple of checks close together cover the extensions that inject
     // themselves just after the page has loaded.
     if (!rilevaEstensione() && import.meta.client) {
@@ -530,6 +566,7 @@ export const useIdentity = defineStore('identity', () => {
     motivoNonCifrabile,
     rilevaEstensione,
     ripristina,
+    attendiRipristino,
     accediConEstensione,
     accediConFirmatarioRemoto,
     accediConChiave,

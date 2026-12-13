@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { getKindDefinition, slugFromTitle } from '@nmc/nostr-core'
+import {
+  getKindDefinition,
+  slugFromTitle,
+  type ArticleParsed,
+  type NostrEvent,
+} from '@nmc/nostr-core'
+
+import type { BozzaArticolo } from '~/composables/useBozzeLocali'
+import type { BozzaRemota } from '~/composables/useBozzeRemote'
 
 const { t } = useI18n()
 const unlock = useUnlock()
@@ -35,14 +43,7 @@ watch(titolo, (nuovo) => {
 
 const statistiche = computed(() => statisticheTesto(contenuto.value))
 
-const listaHashtag = computed(() =>
-  // The comma alone: splitting on spaces too would break a hashtag like
-  // «Food & drink», read from another client's event, into three.
-  hashtag.value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
-)
+const listaHashtag = computed(() => hashtagDalCampo(hashtag.value))
 
 const puoComporre = computed(
   () => titolo.value.trim() !== '' && contenuto.value.trim() !== '' && identificatore.value !== '',
@@ -66,6 +67,25 @@ const input = computed(() => ({
   ...(primaPubblicazione.value !== null ? { publishedAt: primaPubblicazione.value } : {}),
 }))
 
+/**
+ * What the user can change in the form, in one string: it tells whether the
+ * fields still say what was opened, or what was published.
+ *
+ * The first publication is left out on purpose: it is set by the client
+ * after the article goes out, and it is not a change of the user's.
+ */
+const statoForm = computed(() =>
+  JSON.stringify([
+    titolo.value.trim(),
+    sommario.value.trim(),
+    immagine.value.trim(),
+    listaHashtag.value,
+    contenuto.value,
+    identificatore.value,
+    tagExtra.value,
+  ]),
+)
+
 /** The event as it would go out now, for the preview under the form. */
 const anteprima = computed(() =>
   titolo.value.trim()
@@ -73,12 +93,28 @@ const anteprima = computed(() =>
     : null,
 )
 
+/** The form as it was when «Sign and publish» was pressed. */
+const statoInviato = ref('')
+
+/**
+ * True when the fields have changed since the last publication: the
+ * correction goes out from here, with the same button, instead of emptying
+ * the form with «another».
+ */
+const modificatoDopo = computed(
+  () => bozza.pubblicato.value && statoForm.value !== statoInviato.value,
+)
+
+/** False only while the form still holds exactly what has just gone out. */
+const inLavorazione = computed(() => !bozza.pubblicato.value || modificatoDopo.value)
+
 function componi(): boolean {
   const definizione = getKindDefinition(30023)
   if (!definizione) {
     bozza.errore.value = t('articles.noKind')
     return false
   }
+  statoInviato.value = statoForm.value
   return bozza.costruisci(definizione, input.value, { aggiuntivi: tagExtra.value })
 }
 
@@ -94,6 +130,11 @@ function nuovo(): void {
   primaPubblicazione.value = null
   conservati.azzera()
   bozza.azzera()
+  versioni.value = []
+  fonteAperta.value = null
+  trovate = {}
+  identificatoreAperto = ''
+  bozzeTolte.value = false
   void navigateTo('/long-articles/new', { replace: true })
 }
 
@@ -111,6 +152,7 @@ function salvaBozza(): void {
     hashtag: hashtag.value,
     content: contenuto.value,
     ...(primaPubblicazione.value !== null ? { publishedAt: primaPubblicazione.value } : {}),
+    ...(tagExtra.value.length ? { tagExtra: tagExtra.value.map((tag) => [...tag]) } : {}),
   })
   salvato.value = true
   setTimeout(() => (salvato.value = false), 2500)
@@ -136,10 +178,11 @@ async function salvaBozzaRemota(): Promise<void> {
     if (!definizione) return
     // The article's template is built but not signed: what is being saved is
     // work in progress, not a definitive event.
-    const template = definizione.build(input.value, {
+    const costruito = definizione.build(input.value, {
       pubkey: identita.pubkey ?? '',
       now: Math.floor(Date.now() / 1000),
     })
+    const template = templatePerBozza(costruito, tagExtra.value, modifica.value)
     await bozzeRemote.salva(identificatore.value, template)
   } catch (e) {
     bozza.errore.value = e instanceof Error ? e.message : String(e)
@@ -148,41 +191,94 @@ async function salvaBozzaRemota(): Promise<void> {
   }
 }
 
-/** Reopens an encrypted draft, decrypting it and putting its fields back in the form. */
-function apriBozzaRemota(identificatore_: string): void {
-  const b = bozzeRemote.bozze.value.find((x) => x.identificatore === identificatore_)
-  if (!b) return
-  const template = bozzeRemote.apri(b)
-  if (!template) return
+// --- Reopening ---------------------------------------------------------------
 
-  const definizione = getKindDefinition(template.kind)
-  if (!definizione) return
-  try {
-    // The template is not signed: a fictitious event is built so it can be
-    // interpreted by the definition, which works on complete events.
-    const dati = definizione.parse({
-      ...template,
-      id: '',
-      pubkey: identita.pubkey ?? '',
-      sig: '',
-    } as never)
-    titolo.value = dati.title ?? ''
-    sommario.value = dati.summary ?? ''
-    immagine.value = dati.image ?? ''
-    hashtag.value = (dati.hashtags ?? []).join(' ')
-    contenuto.value = dati.content
-    identificatore.value = dati.identifier || identificatore_
-    identificatoreManuale.value = true
-    primaPubblicazione.value = dati.publishedAt ?? null
-    bozza.azzera()
-  } catch (e) {
-    bozzeRemote.errore.value = e instanceof Error ? e.message : String(e)
+/** The versions of the article being reopened, newest first. */
+const versioni = ref<VersioneArticolo[]>([])
+/** Which of them is in the form. */
+const fonteAperta = ref<FonteArticolo | null>(null)
+/** The versions themselves, to open the others on request. */
+let trovate: { locale?: BozzaArticolo; cifrata?: BozzaRemota; pubblicata?: NostrEvent } = {}
+/** The identifier the page was opened with. */
+let identificatoreAperto = ''
+/** The form as it was just after opening a version. */
+const statoCaricato = ref('')
+
+const versioneAperta = computed(
+  () => versioni.value.find((v) => v.fonte === fonteAperta.value) ?? null,
+)
+const altreVersioni = computed(() => versioni.value.filter((v) => v.fonte !== fonteAperta.value))
+const superata = computed(() =>
+  versioneAperta.value ? bozzaSuperata(versioneAperta.value, versioni.value) : false,
+)
+const piuRecente = computed(() =>
+  versioneAperta.value ? bozzaPiuRecente(versioneAperta.value, versioni.value) : false,
+)
+
+const NOMI_FONTE: Record<FonteArticolo, string> = {
+  locale: 'articles.versions.local',
+  cifrata: 'articles.versions.encrypted',
+  pubblicata: 'articles.versions.published',
+}
+const nomeVersione = (v: VersioneArticolo): string => t(NOMI_FONTE[v.fonte])
+const quandoVersione = (v: VersioneArticolo): string => tempoRelativo(new Date(v.quando * 1000))
+
+/** The data of an article, as the kind's definition builds it back. */
+function inputDa(dati: ArticleParsed) {
+  return {
+    content: dati.content,
+    identifier: dati.identifier,
+    title: dati.title ?? '',
+    ...(dati.summary ? { summary: dati.summary } : {}),
+    ...(dati.image ? { image: dati.image } : {}),
+    ...(dati.hashtags.length ? { hashtags: dati.hashtags } : {}),
+    ...(dati.publishedAt !== undefined ? { publishedAt: dati.publishedAt } : {}),
   }
 }
 
-function apriBozza(identifier: string): void {
-  const b = bozzeLocali.bozze.value.find((x) => x.identifier === identifier)
-  if (!b) return
+/**
+ * The first publication. The published article's, when the relays have it:
+ * it is the one readers have seen, and a draft may carry none or an old one.
+ */
+function primaPubblicazioneDa(daBozza?: number): number | null {
+  const p = trovate.pubblicata
+  if (!p) return daBozza ?? null
+  const dichiarata = Number.parseInt(p.tags.find((tag) => tag[0] === 'published_at')?.[1] ?? '', 10)
+  return Number.isFinite(dichiarata) && dichiarata > 0 ? dichiarata : p.created_at
+}
+
+/** Puts an article's data in the form. */
+function riempi(dati: ArticleParsed, prima: number | null): void {
+  titolo.value = dati.title ?? ''
+  sommario.value = dati.summary ?? ''
+  immagine.value = dati.image ?? ''
+  hashtag.value = hashtagPerCampo(dati.hashtags)
+  contenuto.value = dati.content
+  identificatore.value = dati.identifier
+  // From here on the identifier must no longer follow the title: changing it
+  // would create a new article instead of replacing this one.
+  identificatoreManuale.value = true
+  primaPubblicazione.value = prima
+}
+
+/** Reads an event — published, or rebuilt from a draft — and puts it in the form. */
+function apriEvento(evento: NostrEvent, prima: (dati: ArticleParsed) => number | null): boolean {
+  const definizione = getKindDefinition(30023)
+  if (!definizione) return false
+  try {
+    const dati = definizione.parse(evento) as ArticleParsed
+    riempi(dati, prima(dati))
+    conservati.fotografa(definizione, evento, inputDa(dati))
+    return true
+  } catch (e) {
+    esistente.errore.value = t('articles.unreadable', {
+      reason: e instanceof Error ? e.message : String(e),
+    })
+    return false
+  }
+}
+
+function apriBozzaLocale(b: BozzaArticolo): boolean {
   titolo.value = b.title
   sommario.value = b.summary
   immagine.value = b.image
@@ -190,73 +286,166 @@ function apriBozza(identifier: string): void {
   contenuto.value = b.content
   identificatore.value = b.identifier
   identificatoreManuale.value = true
-  primaPubblicazione.value = b.publishedAt ?? null
-  bozza.azzera()
+  primaPubblicazione.value = primaPubblicazioneDa(b.publishedAt)
+  if (b.tagExtra) {
+    conservati.tags.value = b.tagExtra.map((tag) => [...tag])
+  } else if (trovate.pubblicata) {
+    // A draft saved before its tags were kept: the published article still
+    // has them, and taking them from there loses nothing.
+    const definizione = getKindDefinition(30023)
+    if (definizione) {
+      try {
+        const dati = definizione.parse(trovate.pubblicata) as ArticleParsed
+        conservati.fotografa(definizione, trovate.pubblicata, inputDa(dati))
+      } catch {
+        // An unreadable article: the draft opens without them.
+      }
+    }
+  }
+  return true
+}
+
+/** Reopens an encrypted draft, decrypted when the list was loaded. */
+function apriBozzaCifrata(b: BozzaRemota): boolean {
+  const template = bozzeRemote.apri(b)
+  if (!template) return false
+  // The template is not signed: a fictitious event is built so it can be
+  // interpreted by the definition, which works on complete events.
+  const fittizio = { ...template, id: '', pubkey: identita.pubkey ?? '', sig: '' } as NostrEvent
+  return apriEvento(fittizio, (dati) => primaPubblicazioneDa(dati.publishedAt))
+}
+
+function apriPubblicata(evento: NostrEvent): boolean {
+  // The first publication is kept: it is what tells a correction from a
+  // republication, and without it the article would climb other people's feeds.
+  return apriEvento(evento, (dati) => dati.publishedAt ?? evento.created_at)
 }
 
 /**
- * Reopens an already published article, reading it from the relays.
+ * Puts one of the versions found in the form.
  *
- * The local draft takes precedence: when one exists, it is more recent than
- * what went out, and it is precisely the unpublished work that must not be
- * lost. Without a draft the published version is downloaded — this case used
- * not to be covered and "Edit" on a published article did nothing.
+ * Asks first when the form holds changes not saved anywhere: switching would
+ * throw them away.
  */
-async function riapri(d: string): Promise<void> {
-  if (bozzeLocali.bozze.value.some((b) => b.identifier === d)) {
-    apriBozza(d)
-    return
+function apriVersione(fonte: FonteArticolo, chiedi = true): void {
+  if (chiedi && statoForm.value !== statoCaricato.value) {
+    if (!window.confirm(t('articles.versions.discard'))) return
   }
+  conservati.azzera()
+  esistente.errore.value = null
+  let aperta = false
+  if (fonte === 'locale' && trovate.locale) aperta = apriBozzaLocale(trovate.locale)
+  else if (fonte === 'cifrata' && trovate.cifrata) aperta = apriBozzaCifrata(trovate.cifrata)
+  else if (fonte === 'pubblicata' && trovate.pubblicata) aperta = apriPubblicata(trovate.pubblicata)
+  if (!aperta) return
+  fonteAperta.value = fonte
+  bozza.azzera()
+  statoCaricato.value = statoForm.value
+}
+
+/**
+ * Reopens an article: its drafts and the published version are all looked
+ * for, and the most recent goes in the form.
+ *
+ * The draft used to win just by existing, without looking at dates: one left
+ * in this browser hid an edit made later from another device, and publishing
+ * it undid that edit. Now the dates decide, and the other versions stay one
+ * click away. «Resume» on a draft in the list asks for that draft with `da`,
+ * and gets it, with a warning when the article has changed since.
+ */
+async function riapri(d: string, preferita?: FonteArticolo): Promise<void> {
+  identificatoreAperto = d
   // The encrypted drafts come from an asynchronous load: we wait for it to
   // finish, otherwise a draft that is arriving would come out non-existent.
   await bozzeRemote.pronte
-  if (bozzeRemote.bozze.value.some((b) => b.identificatore === d)) {
-    apriBozzaRemota(d)
-    return
+  const locale = bozzeLocali.bozze.value.find((b) => b.identifier === d)
+  const cifrata = bozzeRemote.bozze.value.find((b) => b.identificatore === d && b.template)
+  const pubblicata = await esistente.perCoordinata(30023, d)
+  // A draft never published is not a failure: the relays have nothing yet.
+  if (!pubblicata && (locale || cifrata)) esistente.errore.value = null
+
+  trovate = {
+    ...(locale ? { locale } : {}),
+    ...(cifrata ? { cifrata } : {}),
+    ...(pubblicata ? { pubblicata } : {}),
   }
+  versioni.value = ordinaVersioni([
+    ...(locale
+      ? [{ fonte: 'locale' as const, quando: Math.floor(locale.salvataAlle / 1000) }]
+      : []),
+    ...(cifrata ? [{ fonte: 'cifrata' as const, quando: cifrata.aggiornataAl }] : []),
+    ...(pubblicata ? [{ fonte: 'pubblicata' as const, quando: pubblicata.created_at }] : []),
+  ])
 
-  const trovato = await esistente.perCoordinata(30023, d)
-  if (!trovato) return
-
-  const definizione = getKindDefinition(30023)
-  if (!definizione) return
-
-  try {
-    const dati = definizione.parse(trovato)
-    titolo.value = dati.title ?? ''
-    sommario.value = dati.summary ?? ''
-    immagine.value = dati.image ?? ''
-    hashtag.value = dati.hashtags.join(', ')
-    contenuto.value = dati.content
-    identificatore.value = dati.identifier
-    // From here on the identifier must no longer follow the title: changing it
-    // would create a new article instead of replacing this one.
-    identificatoreManuale.value = true
-    // The first publication is kept: it is what tells a correction from a
-    // republication, and without it the article would climb other people's feeds.
-    primaPubblicazione.value = dati.publishedAt ?? trovato.created_at
-    conservati.fotografa(definizione, trovato, {
-      content: dati.content,
-      identifier: dati.identifier,
-      title: dati.title ?? '',
-      ...(dati.summary ? { summary: dati.summary } : {}),
-      ...(dati.image ? { image: dati.image } : {}),
-      ...(dati.hashtags.length ? { hashtags: dati.hashtags } : {}),
-      ...(dati.publishedAt !== undefined ? { publishedAt: dati.publishedAt } : {}),
-    })
-    bozza.azzera()
-  } catch (e) {
-    esistente.errore.value = t('articles.unreadable', {
-      reason: e instanceof Error ? e.message : String(e),
-    })
-  }
+  const scelta =
+    versioni.value.find((v) => v.fonte === preferita)?.fonte ?? versioni.value[0]?.fonte
+  if (scelta) apriVersione(scelta, false)
 }
 
 // Arriving from "edit" in the list, the fields are prefilled from the query.
 onMounted(() => {
   const d = rotta.query.d
-  if (typeof d === 'string' && d) void riapri(d)
+  const da = rotta.query.da
+  const preferita = da === 'locale' || da === 'cifrata' || da === 'pubblicata' ? da : undefined
+  if (typeof d === 'string' && d) void riapri(d, preferita)
 })
+
+// --- After a publication --------------------------------------------------------
+
+/** True once the drafts of the article just published have been deleted. */
+const bozzeTolte = ref(false)
+/** The encrypted draft being deleted: it takes one more signature. */
+const togliendoCifrata = ref(false)
+
+/**
+ * Once the article is out, its drafts are deleted: kept, they would come back
+ * the next time it is edited, and look like work still to publish.
+ *
+ * The draft that was opened goes too when the identifier has changed in the
+ * meantime: its content is the one just published, under the new name.
+ */
+async function togliBozze(): Promise<void> {
+  const nomi = new Set([identificatore.value])
+  if (identificatoreAperto && fonteAperta.value !== 'pubblicata') nomi.add(identificatoreAperto)
+
+  const locali = bozzeLocali.bozze.value.filter((b) => nomi.has(b.identifier))
+  for (const b of locali) bozzeLocali.elimina(b.identifier)
+
+  const cifrate = bozzeRemote.bozze.value.filter(
+    (b) => b.identificatore !== null && nomi.has(b.identificatore),
+  )
+  let tutte = true
+  if (cifrate.length) {
+    togliendoCifrata.value = true
+    try {
+      for (const b of cifrate) tutte = (await bozzeRemote.elimina(b)) && tutte
+    } finally {
+      togliendoCifrata.value = false
+    }
+  }
+
+  if (locali.length || cifrate.length) bozzeTolte.value = tutte
+  // The drafts are gone: the version just published is the only one.
+  trovate = {}
+  versioni.value = []
+}
+
+watch(
+  () => bozza.pubblicato.value,
+  (pubblicato) => {
+    if (!pubblicato) return
+    // The article is out: from now on the form edits it. The identifier stops
+    // following the title — a typo fixed in the title would otherwise make a
+    // second article — and the first publication is the one just signed.
+    identificatoreManuale.value = true
+    if (primaPubblicazione.value === null) {
+      const firmata = bozza.firmato.value?.tags.find((tag) => tag[0] === 'published_at')?.[1]
+      const data = Number.parseInt(firmata ?? '', 10)
+      primaPubblicazione.value = Number.isFinite(data) ? data : Math.floor(Date.now() / 1000)
+    }
+    void togliBozze()
+  },
+)
 </script>
 
 <template>
@@ -278,6 +467,40 @@ onMounted(() => {
       />
       <BaseAlert v-if="esistente.errore.value" tono="pericolo">
         {{ esistente.errore.value }}
+      </BaseAlert>
+
+      <!--
+        More than one version of the article: the form holds the one named
+        here, the others open with a click. Amber when the draft in hand is
+        older than what readers see — publishing it would undo the edits made
+        since.
+      -->
+      <BaseAlert v-if="versioneAperta && altreVersioni.length" :tono="superata ? 'avviso' : 'info'">
+        <div class="flex flex-col gap-2">
+          <p class="font-semibold">{{ t('articles.versions.title') }}</p>
+          <p>
+            {{
+              t('articles.versions.current', {
+                version: nomeVersione(versioneAperta),
+                when: quandoVersione(versioneAperta),
+              })
+            }}
+            <template v-if="superata">{{ t('articles.versions.olderDraft') }}</template>
+            <template v-else-if="piuRecente">{{ t('articles.versions.newerDraft') }}</template>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <BaseButton
+              v-for="v in altreVersioni"
+              :key="v.fonte"
+              size="sm"
+              @click="apriVersione(v.fonte)"
+            >
+              {{
+                t('articles.versions.open', { version: nomeVersione(v), when: quandoVersione(v) })
+              }}
+            </BaseButton>
+          </div>
+        </div>
       </BaseAlert>
     </ClientOnly>
 
@@ -353,14 +576,21 @@ onMounted(() => {
               />
             </ClientOnly>
 
-            <PublishBar :bozza="bozza" :componi="componi" :disabled="!puoComporre" @restart="nuovo">
-              <BaseButton v-if="!bozza.pubblicato.value" @click="salvaBozza">
+            <PublishBar
+              :bozza="bozza"
+              :componi="componi"
+              :disabled="!puoComporre"
+              :label="modifica ? t('articles.signAndRepublish') : ''"
+              :ripubblica="modificatoDopo"
+              @restart="nuovo"
+            >
+              <BaseButton v-if="inLavorazione" @click="salvaBozza">
                 {{ salvato ? t('articles.draftSaved') : t('articles.saveLocal') }}
               </BaseButton>
             </PublishBar>
 
             <ClientOnly>
-              <div v-if="!bozza.pubblicato.value" class="flex flex-wrap items-center gap-2">
+              <div v-if="inLavorazione" class="flex flex-wrap items-center gap-2">
                 <BaseButton
                   size="sm"
                   :loading="salvataggioRemoto || bozzeRemote.invio.inCorso.value"
@@ -396,7 +626,19 @@ onMounted(() => {
 
         <ClientOnly>
           <BaseCard v-if="bozza.invio.esito.value" :title="t('compose.result')">
-            <PublishResult :esito="bozza.invio.esito.value" />
+            <div class="flex flex-col gap-3">
+              <PublishResult :esito="bozza.invio.esito.value" />
+              <p
+                v-if="togliendoCifrata"
+                class="text-sm text-[var(--testo-tenue)]"
+                aria-live="polite"
+              >
+                {{ t('articles.removingEncrypted') }}
+              </p>
+              <BaseAlert v-else-if="bozzeTolte" tono="successo">
+                {{ t('articles.draftsRemoved') }}
+              </BaseAlert>
+            </div>
           </BaseCard>
         </ClientOnly>
       </div>

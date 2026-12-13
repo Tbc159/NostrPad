@@ -12,6 +12,8 @@
  * follow the user to another device.
  */
 
+import type { Tag } from '@nmc/nostr-core'
+
 const CHIAVE = 'nmc.bozze-articolo'
 
 export interface BozzaArticolo {
@@ -23,6 +25,11 @@ export interface BozzaArticolo {
   content: string
   /** The first publication, when the article had already been out. */
   publishedAt?: number
+  /**
+   * The tags the form does not write, kept as they were. Absent in the drafts
+   * saved before they were kept.
+   */
+  tagExtra?: Tag[]
   salvataAlle: number
 }
 

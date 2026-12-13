@@ -62,7 +62,7 @@ function identificatoreDi(tags: string[][]): string {
               </span>
               <BaseButton
                 size="sm"
-                :to="`/long-articles/new?d=${encodeURIComponent(b.identifier)}`"
+                :to="`/long-articles/new?d=${encodeURIComponent(b.identifier)}&da=locale`"
               >
                 {{ t('articles.resume') }}
               </BaseButton>
@@ -98,7 +98,7 @@ function identificatoreDi(tags: string[][]): string {
               <BaseButton
                 v-if="b.identificatore"
                 size="sm"
-                :to="`/long-articles/new?d=${encodeURIComponent(b.identificatore)}`"
+                :to="`/long-articles/new?d=${encodeURIComponent(b.identificatore)}&da=cifrata`"
               >
                 {{ t('articles.resume') }}
               </BaseButton>
