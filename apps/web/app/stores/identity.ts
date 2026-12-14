@@ -79,6 +79,11 @@ interface IdentitaPersistita {
 export interface IdentitaSalvata extends IdentitaPersistita {
   /** A name to tell them apart: a dedicated key is named after its show. */
   etichetta?: string
+  /**
+   * The name in its profile (kind 0), as last read in this browser: the
+   * switcher shows it while another identity is active.
+   */
+  nomeProfilo?: string
 }
 
 /** The signer NIP-07 extensions expose on `window.nostr`. */
@@ -167,11 +172,16 @@ export const useIdentity = defineStore('identity', () => {
   /** The identities kept in this browser, to switch between. */
   const salvate = ref<IdentitaSalvata[]>([])
 
-  /** Adds an identity to the saved ones, or refreshes it; its label survives. */
+  /** Adds an identity to the saved ones, or refreshes it; its label and name survive. */
   function ricorda(voce: IdentitaSalvata): void {
     const prima = salvate.value.find((s) => s.pubkey === voce.pubkey)
     const etichetta = voce.etichetta ?? prima?.etichetta
-    const aggiornata: IdentitaSalvata = { ...voce, ...(etichetta ? { etichetta } : {}) }
+    const nomeProfilo = voce.nomeProfilo ?? prima?.nomeProfilo
+    const aggiornata: IdentitaSalvata = {
+      ...voce,
+      ...(etichetta ? { etichetta } : {}),
+      ...(nomeProfilo ? { nomeProfilo } : {}),
+    }
     salvate.value = prima
       ? salvate.value.map((s) => (s.pubkey === voce.pubkey ? aggiornata : s))
       : [...salvate.value, aggiornata]
@@ -416,6 +426,17 @@ export const useIdentity = defineStore('identity', () => {
     scriviSalvate(salvate.value)
   }
 
+  /**
+   * Keeps the name a saved identity's profile has, read from the relays; null
+   * when the profile has none. Nothing is written when it has not changed.
+   */
+  function ricordaNomeProfilo(pk: string, nome: string | null): void {
+    const aggiornate = conNomeProfilo(salvate.value, pk, nome)
+    if (aggiornate === salvate.value) return
+    salvate.value = aggiornate
+    scriviSalvate(aggiornate)
+  }
+
   /** Unlocks an already saved, encrypted key. */
   function sblocca(password: string): void {
     if (!chiaveCifrata.value) throw new Error(t('identity.nothingToUnlock'))
@@ -575,6 +596,7 @@ export const useIdentity = defineStore('identity', () => {
     cambiaIdentita,
     dimentica,
     rinomina,
+    ricordaNomeProfilo,
     sblocca,
     blocca,
     esci,

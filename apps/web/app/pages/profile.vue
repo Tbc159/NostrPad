@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { getKindDefinition } from '@nmc/nostr-core'
 
+import { useProfiloProprio } from '~/stores/profiloProprio'
+
 /**
  * The profile (kind 0): the person, not the podcast — the show's card has its
  * own section. Loaded from the relays first, because publishing replaces the
@@ -12,6 +14,7 @@ useHead({ title: () => `${t('nav.profile')} · ${t('brand')}` })
 const identita = useIdentity()
 const bozza = useEventDraft()
 const esistente = useEventoEsistente()
+const profiloProprio = useProfiloProprio()
 
 const nome = ref('')
 const nomeVisualizzato = ref('')
@@ -106,6 +109,15 @@ watch(
   (pubkey) => {
     if (!pubkey) return
     void carica()
+  },
+)
+
+// Once published, the menu shows the new name at once, not at the next reload.
+watch(
+  () => bozza.pubblicato.value,
+  (pubblicato) => {
+    const firmato = bozza.firmato.value
+    if (pubblicato && firmato) profiloProprio.usa(firmato.pubkey, firmato)
   },
 )
 

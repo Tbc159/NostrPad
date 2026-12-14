@@ -3,12 +3,14 @@ import { linkEventoEsterno, toNpub, type PiattaformaClient } from '@nmc/nostr-co
 
 import type { IdentitaSalvata } from '~/stores/identity'
 import { campiEndpoint, useConfigurazione, type CampoEndpoint } from '~/stores/configurazione'
+import { useProfiloProprio } from '~/stores/profiloProprio'
 import { useSincronizzazione, type QualeLista } from '~/stores/sincronizzazione'
 
 const { t } = useI18n()
 useHead({ title: () => `${t('nav.settings')} · ${t('brand')}` })
 
 const identita = useIdentity()
+const profiloProprio = useProfiloProprio()
 const configSafe = useClientConfigSafe()
 const config = computed(() => configSafe.value)
 const configurazione = useConfigurazione()
@@ -163,7 +165,7 @@ function dimentica(s: IdentitaSalvata): void {
   if (window.confirm(avviso)) identita.dimentica(s.pubkey)
 }
 const nomeSalvata = (s: IdentitaSalvata): string =>
-  s.etichetta ?? `${toNpub(s.pubkey).slice(0, 16)}…`
+  profiloProprio.nomeDi(s) ?? `${toNpub(s.pubkey).slice(0, 16)}…`
 const etichettaModo = (modo: string | null): string =>
   modo ? t(`settings.identity.modes.${modo}`) : ''
 </script>
