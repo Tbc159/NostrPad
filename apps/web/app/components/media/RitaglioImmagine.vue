@@ -32,7 +32,12 @@ const emit = defineEmits<{
   (e: 'annulla'): void
 }>()
 
-const ANTEPRIMA = 320
+/**
+ * The preview's side in canvas pixels. On screen the square is as wide as its
+ * column allows, up to 360 CSS px: drawn at twice that it stays sharp on dense
+ * screens, and the dragging converts screen pixels into these.
+ */
+const ANTEPRIMA = 640
 
 const servizio = useMediaManager()
 const { t } = useI18n()
@@ -145,8 +150,12 @@ function inizia(e: PointerEvent): void {
 }
 function muovi(e: PointerEvent): void {
   if (!trascino) return
-  dx.value = trascino.dx + (e.clientX - trascino.x)
-  dy.value = trascino.dy + (e.clientY - trascino.y)
+  // The square on screen is smaller than the canvas: the image follows the finger.
+  const c = tela.value
+  const larga = c?.getBoundingClientRect().width
+  const k = c && larga ? c.width / larga : 1
+  dx.value = trascino.dx + (e.clientX - trascino.x) * k
+  dy.value = trascino.dy + (e.clientY - trascino.y) * k
 }
 function fine(): void {
   trascino = null
@@ -184,23 +193,29 @@ async function conferma(): Promise<void> {
     </p>
 
     <template v-else>
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <!--
+        The controls sit under the square, never beside it: the cover lives in
+        narrow side columns, where a row squeezed the text out of the card and
+        stretched the canvas into a rectangle.
+      -->
+      <div class="flex flex-col gap-3">
         <!--
           The square is fixed and the image moves underneath: it is easier to
-          see what stays inside than to move a frame over a photo.
+          see what stays inside than to move a frame over a photo. Square at
+          any width, like the profile picture's frame.
         -->
         <canvas
           ref="tela"
           :width="ANTEPRIMA"
           :height="ANTEPRIMA"
-          class="shrink-0 cursor-grab touch-none rounded-xl border active:cursor-grabbing"
+          class="aspect-square h-auto w-full max-w-[360px] cursor-grab touch-none rounded-xl border active:cursor-grabbing"
           @pointerdown="inizia"
           @pointermove="muovi"
           @pointerup="fine"
           @pointercancel="fine"
         />
 
-        <div class="flex min-w-0 flex-1 flex-col gap-3">
+        <div class="flex min-w-0 flex-col gap-3">
           <BaseField v-slot="{ id }" label="Zoom" :hint="t('crop.drag')">
             <BaseRange
               :id="id"
