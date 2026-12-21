@@ -29,7 +29,16 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 const testo = defineModel<string>({ default: '' })
 const { t } = useI18n()
 
-withDefaults(defineProps<{ righe?: number }>(), { righe: 18 })
+const props = withDefaults(defineProps<{ righe?: number }>(), { righe: 18 })
+
+/*
+ * The box keeps the height of `righe` lines whatever the text's length: a long
+ * article scrolls inside it, as the short posts' textarea does, instead of
+ * stretching the page. Its bottom edge can be dragged to make it taller. The
+ * three views — formatted, Markdown, preview — share the same height, so
+ * switching between them does not make the page jump.
+ */
+const altezza = computed(() => ({ '--righe': String(props.righe) }))
 
 const modo = ref<'formattato' | 'markdown'>('formattato')
 /** «Write» edits; «Preview» shows the text as it will be read, in the same box. */
@@ -59,7 +68,7 @@ const editor = useEditor({
   content: renderMarkdown(testo.value),
   editorProps: {
     attributes: {
-      class: 'prose-nmc min-h-64 overflow-auto resize-y focus:outline-none',
+      class: 'prose-nmc focus:outline-none',
       'aria-label': t('editor.label'),
     },
   },
@@ -338,7 +347,12 @@ function tasti(evento: KeyboardEvent): void {
         through. The editor stays mounted while the preview is shown, so the
         cursor and the undo history survive the switch.
       -->
-      <div v-show="scheda === 'scrivi' && modo === 'formattato'" class="mdarea" @keydown="tasti">
+      <div
+        v-show="scheda === 'scrivi' && modo === 'formattato'"
+        class="mdarea scrittura"
+        :style="altezza"
+        @keydown="tasti"
+      >
         <EditorContent :editor="editor" />
       </div>
 
@@ -347,12 +361,18 @@ function tasti(evento: KeyboardEvent): void {
         id="corpo"
         v-model="testo"
         class="mdarea mdraw"
+        :style="altezza"
         :rows="righe"
         :placeholder="t('editor.rawPlaceholder')"
       />
 
       <!-- eslint-disable-next-line vue/no-v-html -- renderMarkdown sanitises with DOMPurify -->
-      <div v-if="scheda === 'anteprima'" class="mdarea prose-nmc" v-html="htmlAnteprima" />
+      <div
+        v-if="scheda === 'anteprima'"
+        class="mdarea prose-nmc"
+        :style="altezza"
+        v-html="htmlAnteprima"
+      />
     </div>
 
     <BaseDialog
@@ -438,7 +458,11 @@ function tasti(evento: KeyboardEvent): void {
 .mdarea {
   display: block;
   width: 100%;
-  min-height: 16rem;
+  /* `righe` lines of 1.6rem, plus the vertical padding. */
+  height: calc(var(--righe, 18) * 1.6rem + 28px);
+  min-height: 10rem;
+  overflow-y: auto;
+  resize: vertical;
   padding: 14px 16px;
   font: 16px/1.6 var(--font-sans);
   color: var(--testo);
@@ -447,9 +471,24 @@ function tasti(evento: KeyboardEvent): void {
 .mdarea :deep(.ProseMirror) {
   outline: none;
 }
+/*
+ * The editable area fills the box even when the text is short: a click on the
+ * empty space below the last line still lands in the editor.
+ */
+.scrittura {
+  display: flex;
+  flex-direction: column;
+}
+.scrittura > :deep(div) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.scrittura :deep(.ProseMirror) {
+  flex: 1 0 auto;
+}
 .mdraw {
   border: 0;
-  resize: vertical;
   font-family: var(--font-mono);
   font-size: 15px;
   outline: none;
