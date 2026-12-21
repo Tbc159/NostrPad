@@ -264,6 +264,7 @@ const pesoLeggibile = (byte: number | undefined): string =>
   outline-offset: 2px;
 }
 .thumb {
+  position: relative;
   display: flex;
   align-items: flex-end;
   overflow: hidden;
@@ -273,10 +274,16 @@ const pesoLeggibile = (byte: number | undefined): string =>
   font-size: 12px;
   color: var(--testo);
 }
+/*
+ * The image fills the whole frame, padding included. Laid over it rather than
+ * widened past the padding: Tailwind's base caps every image at 100% of its
+ * container, which left a 20px stripe of the background on the right.
+ */
 .thumb img {
-  width: calc(100% + 20px);
-  height: calc(100% + 20px);
-  margin: -10px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 </style>

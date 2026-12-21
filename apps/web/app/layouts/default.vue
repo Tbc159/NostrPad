@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toNpub } from '@nmc/nostr-core'
 
+import type { IdentitaSalvata } from '~/stores/identity'
 import type { IconName } from '~/utils/icons'
 import { useProfiloProprio } from '~/stores/profiloProprio'
 import { useSincronizzazione } from '~/stores/sincronizzazione'
@@ -95,10 +96,9 @@ watch(
  * password is asked, instead of leaving a «read only» that is not true.
  */
 const erroreCambio = ref<string | null>(null)
-const nomeIdentita = (s: { pubkey: string; etichetta?: string }): string =>
-  s.pubkey === identita.pubkey && profilo.daProfilo && profilo.nome
-    ? profilo.nome
-    : (s.etichetta ?? `${toNpub(s.pubkey).slice(0, 12)}…`)
+// The other identities show the name their profile had when last used here.
+const nomeIdentita = (s: IdentitaSalvata): string =>
+  profilo.nomeDi(s) ?? `${toNpub(s.pubkey).slice(0, 12)}…`
 
 async function cambia(ev: Event): Promise<void> {
   const select = ev.target as HTMLSelectElement
@@ -167,7 +167,7 @@ async function cambia(ev: Event): Promise<void> {
               class="who"
               :title="identita.npub ?? undefined"
             >
-              <template v-if="profilo.daProfilo">{{ profilo.nome }}</template>
+              <template v-if="profilo.nomeAttivo">{{ profilo.nomeAttivo }}</template>
               <code v-else>{{ identita.npub?.slice(0, 12) }}…</code>
             </NuxtLink>
             <select
