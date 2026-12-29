@@ -6,19 +6,13 @@ import type { InfoVersione } from '~/utils/versione'
  * running version and the link to the source.
  *
  * The version says which state of the repository a published copy was built
- * from: «v0.1.0 · <commit>», linking that commit, with a mark when the build
- * had uncommitted changes, and the build date on hover (see
- * `compiler/versione.ts`).
+ * from: «v0.1.0 · <commit>», linking that commit, with the build date on
+ * hover (see `compiler/versione.ts`).
  */
 const { t } = useI18n()
 const info = useAppConfig().versione as InfoVersione
 
-const etichetta = computed(() =>
-  etichettaVersione(info, {
-    modificato: t('version.modified'),
-    senzaCommit: t('version.noCommit'),
-  }),
-)
+const etichetta = computed(() => etichettaVersione(info, { senzaCommit: t('version.noCommit') }))
 const commit = computed(() => urlCommit(info))
 const costruita = computed(() =>
   new Date(info.build).toLocaleString(linguaDate(), { dateStyle: 'medium', timeStyle: 'short' }),
