@@ -1423,7 +1423,6 @@
     "another": "Scrivine un altro"
   },
   "version": {
-    "modified": "con modifiche non committate",
     "noCommit": "commit sconosciuto",
     "built": "Compilata il {date}",
     "source": "codice sorgente"

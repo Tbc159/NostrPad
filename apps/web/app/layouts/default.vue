@@ -230,7 +230,7 @@ async function cambia(ev: Event): Promise<void> {
 
       <main id="contenuto" class="main">
         <slot />
-        <AppVersione />
+        <AppPiede />
       </main>
     </div>
     <AuthSignInDialog />

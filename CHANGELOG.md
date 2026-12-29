@@ -21,6 +21,17 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## 2026-12-29 — The same footer on every page
+
+### Changed
+
+- The home page's footer — the mark, «NostrPad», «Open source · runs in your
+  browser» — is now the foot of **every** page, public and in the app
+  (`AppPiede`), with the running version and commit next to the mark and a
+  link to the source code. It replaces the separate version line.
+
+---
+
 ## 2026-12-29 — Adopting a podcast card, remote signatures that end, the version on screen
 
 ### Added
@@ -34,10 +45,10 @@ Two things are worth knowing when reading what follows:
   identity (its feed was published somewhere) is adopted only after an
   explicit confirmation.
 - **The running version, at the foot of every page**: «NostrPad v0.1.0 ·
-  <commit>», with a link to that commit and to the source repository, and a
-  mark when the copy was built from uncommitted changes. Version, commit and
-  build date are fixed when the app is built (`compiler/versione.ts`, the app
-  config), so a published copy can be checked against the repository. The
+  <commit>», with a link to that commit and to the source repository.
+  Version, commit and build date are fixed when the app is built
+  (`compiler/versione.ts`, the app config), so a published copy can be checked
+  against the repository. The
   workspace packages are now at version 0.1.0, the one being consolidated for
   the first tag.
 
