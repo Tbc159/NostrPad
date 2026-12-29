@@ -234,10 +234,34 @@ async function cambia(ev: Event): Promise<void> {
     </div>
     <AuthSignInDialog />
     <AuthUnlockDialog />
+    <p
+      v-if="identita.inAttesaFirmatario"
+      class="attesa-firmatario"
+      role="status"
+      aria-live="polite"
+    >
+      {{ t('identity.remoteWaiting') }}
+    </p>
   </div>
 </template>
 
 <style scoped>
+/* The page is waiting for the phone or the bunker, not for the network. */
+.attesa-firmatario {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 60;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 10px 16px;
+  border: 1px solid var(--accento-forte);
+  border-radius: 12px;
+  background: var(--accento-tenue);
+  color: var(--accento-testo);
+  font-size: 14px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+}
 .app {
   max-width: 1360px;
   margin: 0 auto;

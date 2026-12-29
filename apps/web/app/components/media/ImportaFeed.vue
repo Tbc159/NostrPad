@@ -207,11 +207,50 @@ const restatiAllOriginale = computed(() => imp.restatiOriginali.value.size > 0)
           <BaseAlert v-if="imp.stessoShow.value" tono="info">
             {{ t('import.key.resume', { title: imp.datiEsistenti.value?.title ?? '' }) }}
           </BaseAlert>
-          <BaseAlert v-else-if="imp.schedaEsistente.value" tono="avviso">
-            {{ t('import.key.hasPodcast', { title: imp.datiEsistenti.value?.title ?? '' }) }}
-          </BaseAlert>
+          <template v-else-if="imp.adottabile.value">
+            <BaseAlert v-if="!imp.adotta.value" tono="avviso">
+              {{ t('import.key.hasPodcast', { title: imp.datiEsistenti.value?.title ?? '' }) }}
+              {{ t('import.adopt.offer') }}
+            </BaseAlert>
+            <BaseAlert v-else tono="info">
+              {{ t('import.adopt.chosen', { title: imp.datiEsistenti.value?.title ?? '' }) }}
+            </BaseAlert>
+            <BaseAlert v-if="imp.adotta.value && imp.adozioneRischiosa.value" tono="pericolo">
+              {{
+                t('import.adopt.risky', {
+                  guid: imp.datiEsistenti.value?.podcastGuid ?? '',
+                })
+              }}
+              <ul v-if="imp.segniDistribuzione.value.length" class="mt-1 list-disc pl-5">
+                <li v-for="s in imp.segniDistribuzione.value" :key="s">{{ s }}</li>
+              </ul>
+              <label class="mt-2 flex items-start gap-2">
+                <input v-model="imp.confermaRischio.value" type="checkbox" class="mt-1" />
+                <span>{{ t('import.adopt.confirm') }}</span>
+              </label>
+            </BaseAlert>
+            <div class="flex flex-wrap gap-2">
+              <BaseButton
+                v-if="!imp.adotta.value"
+                variant="primario"
+                :disabled="imp.scheda.pubblicato.value"
+                @click="imp.adottaScheda(true)"
+              >
+                {{ t('import.adopt.button') }}
+              </BaseButton>
+              <BaseButton
+                v-else-if="!imp.scheda.pubblicato.value"
+                variant="fantasma"
+                @click="imp.adottaScheda(false)"
+              >
+                {{ t('import.adopt.cancel') }}
+              </BaseButton>
+            </div>
+          </template>
           <BaseAlert
-            v-if="imp.episodiNativi.value.length && !imp.schedaEsistente.value"
+            v-if="
+              imp.episodiNativi.value.length && (!imp.schedaEsistente.value || imp.adotta.value)
+            "
             tono="avviso"
           >
             {{
@@ -219,7 +258,7 @@ const restatiAllOriginale = computed(() => imp.restatiOriginali.value.size > 0)
             }}
           </BaseAlert>
           <MediaChiavePodcast
-            v-if="!imp.stessoShow.value"
+            v-if="!imp.stessoShow.value && !imp.adotta.value"
             v-model="imp.sceltaChiave.value"
             :titolo="imp.campi.titolo"
             :immagine="imp.campi.immagine"
@@ -249,6 +288,9 @@ const restatiAllOriginale = computed(() => imp.restatiOriginali.value.size > 0)
           </p>
 
           <template v-else>
+            <p v-if="imp.adotta.value" class="text-sm text-[var(--testo-tenue)]">
+              {{ t('import.adopt.fields') }}
+            </p>
             <BaseField v-slot="{ id }" :label="t('show.card.name')" required>
               <BaseInput :id="id" v-model="imp.campi.titolo" />
             </BaseField>
@@ -487,7 +529,7 @@ const restatiAllOriginale = computed(() => imp.restatiOriginali.value.size > 0)
               "
               @click="imp.pubblicaScheda()"
             >
-              {{ t('import.publish.card') }}
+              {{ imp.adotta.value ? t('import.publish.adoptCard') : t('import.publish.card') }}
             </BaseButton>
             <BaseButton
               variant="primario"

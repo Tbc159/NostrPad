@@ -82,7 +82,7 @@
     "openSigner": "Apri l’app di firma",
     "copyCode": "Copia il codice",
     "newCode": "Mostra un nuovo codice",
-    "bunker": "Oppure incolla un indirizzo bunker",
+    "bunker": "Oppure incolla un indirizzo bunker: consigliato per molte firme di fila, come un import",
     "bunkerAddress": "Indirizzo bunker",
     "connectBunker": "Collega",
     "relaysConnecting": "Mi collego ai relay…",
@@ -1191,6 +1191,15 @@
       "hasPodcast": "Questa identità ha già il podcast «{title}»: quello importato avrà una chiave sua.",
       "native": "{n} episodi già pubblicati su questa chiave entreranno nel feed di «{title}». Se non c’entrano, importa su una chiave dedicata."
     },
+    "adopt": {
+      "offer": "Se invece l'hai creata per questo podcast, l'import può adottarla: la allinea ai dati del feed (titolo, descrizione, copertina, email…), le dà l'identità dello show e poi importa gli episodi su questa chiave.",
+      "button": "Adotta questa scheda",
+      "cancel": "Non adottarla",
+      "chosen": "La scheda «{title}» verrà aggiornata con i dati qui sotto e con l'identità dello show: gli episodi andranno su questa chiave.",
+      "fields": "Campi presi dal feed: dove il feed non dice nulla resta il valore della scheda. Controllali prima di pubblicare.",
+      "risky": "Questa scheda ha già un'identità sua ({guid}): il suo feed è già stato pubblicato almeno una volta. Adottandola cambia identità, e le app che seguivano quel feed la vedranno come un altro podcast.",
+      "confirm": "Il feed di questa scheda non è stato inviato a nessuna piattaforma: adottala comunque."
+    },
     "show": {
       "identity": "Identità ereditata: {guid}",
       "computed": "(calcolata dall’indirizzo del vecchio feed, come la conosce Podcast Index)",
@@ -1241,7 +1250,8 @@
       "signatures": "Con un’estensione la firma ti verrà chiesta più volte: una per la scheda, una per ogni episodio, e una per ogni file copiato su Blossom.",
       "card": "1. Pubblica la scheda",
       "episodes": "2. Importa {n} episodi",
-      "then": "Poi: pubblica il feed e confrontalo, e sposta le piattaforme (Distribuzione). Vai a"
+      "then": "Poi: pubblica il feed e confrontalo, e sposta le piattaforme (Distribuzione). Vai a",
+      "adoptCard": "1. Aggiorna la scheda"
     },
     "noDate": "senza data",
     "alreadyHere": "Già su questa chiave: saltato.",
@@ -1260,7 +1270,8 @@
       "chooseKey": "Scegli prima su quale chiave vive il podcast.",
       "sameShow": "La scheda su questa chiave è già quella di questo show: si importano solo gli episodi che mancano.",
       "protected": "Questa chiave ha già una scheda podcast: importa su una chiave dedicata. Un podcast per chiave.",
-      "overLimit": "Il lotto supera il limite di sicurezza: scegli meno episodi."
+      "overLimit": "Il lotto supera il limite di sicurezza: scegli meno episodi.",
+      "confirmAdoption": "Conferma l'adozione: questa scheda ha già un'identità sua."
     },
     "warnings": {
       "guid-calcolato": "Il feed non dichiara un podcast:guid: vale quello calcolato dal suo indirizzo ({guid}), ed è quello che verrà ereditato.",
@@ -1393,7 +1404,9 @@
     "noCipher": "Cifratura non disponibile in questa modalità.",
     "locked": "Chiave bloccata: serve la password per firmare.",
     "cannotSign": "Firma non disponibile in questa modalità.",
-    "remoteGone": "Il firmatario remoto non è collegato: accedi di nuovo."
+    "remoteGone": "Il firmatario remoto non è collegato: accedi di nuovo.",
+    "remoteWaiting": "In attesa dell’approvazione sul firmatario remoto (Amber, bunker): tieni aperta l’app di firma e approva la richiesta.",
+    "remoteTimeout": "Il firmatario remoto non ha risposto entro {s} secondi. Controlla che l’app di firma sia aperta e collegata, poi riprova. Se succede di nuovo, esci e rientra incollando l’indirizzo bunker: usa i relay scelti dal firmatario, che lo raggiungono anche quando l’app è in background."
   },
   "blossom": {
     "needSigner": "Serve un’identità che possa firmare: Blossom autorizza il caricamento con un evento firmato.",

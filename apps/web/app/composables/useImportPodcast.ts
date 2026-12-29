@@ -23,6 +23,7 @@ import {
 } from '@nmc/nostr-core'
 
 import type { SceltaChiave } from '~/composables/useChiaveDedicata'
+import { campiDaCompletare } from '~/utils/adozione'
 import { useMediaManager } from '~/stores/mediamanager'
 
 /**
@@ -245,6 +246,7 @@ export function useImportPodcast() {
     )
     lotto.value = new Set(esito.episodi.filter((e) => e.audio).map(chiaveEpisodio))
     if (superaLimite.value) lotto.value = lottoNelLimite()
+    adotta.value = false
   }
 
   function proponiLottoNelLimite(): void {
@@ -311,15 +313,56 @@ export function useImportPodcast() {
   })
 
   /**
+   * The card on this key was made to receive this very podcast: the user says
+   * so, and the import adopts it — the card takes the feed's data where they
+   * differ, the inherited identity, and keeps what the feed does not say.
+   *
+   * Offered for any card that is not already this show. A card **without** a
+   * `podcast:guid` has never had its feed published (the identity is written
+   * at the first publication), so no app knows it yet: adopting it is safe.
+   * A card **with** another identity has had a feed out there; adopting it
+   * makes the apps that followed that feed see another podcast, so the page
+   * asks for an explicit confirmation (`confermaRischio`).
+   */
+  const adotta = ref(false)
+  const confermaRischio = ref(false)
+  const adottabile = computed(() => !!schedaEsistente.value && !stessoShow.value)
+  /** The card already has an identity of its own, different from the show's. */
+  const adozioneRischiosa = computed(() => adottabile.value && !!datiEsistenti.value?.podcastGuid)
+  /** Adopting is chosen and, when the card had an identity, confirmed. */
+  const adozioneAttiva = computed(
+    () => adotta.value && adottabile.value && (!adozioneRischiosa.value || confermaRischio.value),
+  )
+
+  /**
+   * Chooses (or drops) the adoption. The card's fields are the feed's; the ones
+   * the feed leaves empty are filled from the card, so nothing the user wrote
+   * is lost for want of a value in the old host's feed.
+   */
+  function adottaScheda(si: boolean): void {
+    adotta.value = si
+    confermaRischio.value = false
+    if (!si) {
+      if (sceltaChiave.value === 'questa') sceltaChiave.value = null
+      return
+    }
+    sceltaChiave.value = 'questa'
+    if (datiEsistenti.value) Object.assign(campi, campiDaCompletare(campi, datiEsistenti.value))
+  }
+
+  /**
    * Whether the existing card is protected from being replaced: always, unless
-   * it is this very show (same `podcast:guid`, an import being resumed).
+   * it is this very show (same `podcast:guid`, an import being resumed) or the
+   * user adopted it for this show.
    *
    * One podcast per key. Replacing a card that is out there would turn that
    * podcast into another one for every app that follows it, and there is no
-   * undoing it: an identity that has a podcast takes the imported one on a
-   * dedicated key, without questions.
+   * undoing it: without the adoption, an identity that has a podcast takes the
+   * imported one on a dedicated key.
    */
-  const schedaProtetta = computed(() => !!schedaEsistente.value && !stessoShow.value)
+  const schedaProtetta = computed(
+    () => !!schedaEsistente.value && !stessoShow.value && !adozioneAttiva.value,
+  )
 
   /** Kept for the page: the card is another podcast, so a dedicated key is needed. */
   const distribuitaCerta = schedaProtetta
@@ -342,7 +385,8 @@ export function useImportPodcast() {
   const chiavePronta = computed(
     () =>
       stessoShow.value ||
-      sceltaChiave.value === 'questa' ||
+      adozioneAttiva.value ||
+      (sceltaChiave.value === 'questa' && !schedaProtetta.value) ||
       (!!dedicata.value && dedicata.value.pubkey === identita.pubkey),
   )
 
@@ -360,6 +404,8 @@ export function useImportPodcast() {
       avanzamento.value = {}
       rispostaDistribuita.value = null
       linkDelloShow.value = null
+      adotta.value = false
+      confermaRischio.value = false
       if (dedicata.value?.pubkey !== pubkey) {
         dedicata.value = null
         sceltaChiave.value = null
@@ -505,7 +551,11 @@ export function useImportPodcast() {
       return false
     }
     if (schedaProtetta.value) {
-      scheda.errore.value = t('import.errors.protected')
+      scheda.errore.value = t(
+        adotta.value && adozioneRischiosa.value
+          ? 'import.errors.confirmAdoption'
+          : 'import.errors.protected',
+      )
       return false
     }
     await copiaCopertina()
@@ -516,7 +566,11 @@ export function useImportPodcast() {
     ) {
       return false
     }
-    return scheda.firmaEPubblica()
+    const ok = await scheda.firmaEPubblica()
+    // The adopted card now carries the show's identity: read it again, so the
+    // import goes on as for the same show (only the missing episodes).
+    if (ok && adozioneAttiva.value) await controllaScheda()
+    return ok
   }
 
   // ── 5. publishing the episodes ─────────────────────────────────────────
@@ -864,6 +918,12 @@ export function useImportPodcast() {
     segniDistribuzione,
     schedaProtetta,
     distribuitaCerta,
+    adotta,
+    confermaRischio,
+    adottabile,
+    adozioneRischiosa,
+    adozioneAttiva,
+    adottaScheda,
     episodiNativi,
     caricamentoPropri: propri.caricamento,
     controllaScheda,
