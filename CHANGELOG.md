@@ -21,6 +21,39 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## 2026-12-29 — Adopting a podcast card, remote signatures that end, the version on screen
+
+### Added
+
+- **Adopting the card already on a key.** Importing a podcast onto a key that
+  has a card of its own no longer forces a dedicated key: the import offers to
+  adopt the card when it was made for that podcast. The card takes the feed's
+  data where they differ, keeps its own values where the feed is empty, keeps
+  the tags the import does not write and inherits the show's `podcast:guid`;
+  then the episodes are imported on that key. A card that already has another
+  identity (its feed was published somewhere) is adopted only after an
+  explicit confirmation.
+- **The running version, at the foot of every page**: «NostrPad v0.1.0 ·
+  <commit>», with a link to that commit and to the source repository, and a
+  mark when the copy was built from uncommitted changes. Version, commit and
+  build date are fixed when the app is built (`compiler/versione.ts`, the app
+  config), so a published copy can be checked against the repository. The
+  workspace packages are now at version 0.1.0, the one being consolidated for
+  the first tag.
+
+### Fixed
+
+- **A request to a remote signer (NIP-46) no longer waits for ever.** When the
+  signer never received it — Amber in the background, not listening on the
+  relays of a session opened with the QR code — the page kept spinning with no
+  outcome. Each request now has a two-minute limit and ends with a message that
+  says what to do; the stale session is closed, so the next attempt opens it
+  again. While a request waits, the page says so at the bottom of the screen.
+- The sign-in recommends the bunker address for many signatures in a row, such
+  as an import: it uses the relays the signer chose.
+
+---
+
 ## 2026-12-29 — The client name drops "beta"
 
 ### Changed

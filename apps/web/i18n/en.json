@@ -82,7 +82,7 @@
     "openSigner": "Open the signer app",
     "copyCode": "Copy the code",
     "newCode": "Show a new code",
-    "bunker": "Or paste a bunker address",
+    "bunker": "Or paste a bunker address: recommended for many signatures in a row, such as an import",
     "bunkerAddress": "Bunker address",
     "connectBunker": "Connect",
     "relaysConnecting": "Connecting to the relays…",
@@ -1191,6 +1191,15 @@
       "hasPodcast": "This identity already has the podcast «{title}»: the imported one gets a key of its own.",
       "native": "{n} episodes already published on this key will end up in the feed of «{title}». If they do not belong there, import on a dedicated key."
     },
+    "adopt": {
+      "offer": "If you made it for this podcast instead, the import can adopt it: it aligns it with the feed's data (title, description, cover, email…), gives it the show's identity and then imports the episodes on this key.",
+      "button": "Adopt this card",
+      "cancel": "Do not adopt it",
+      "chosen": "The card «{title}» will be updated with the data below and with the show's identity: the episodes will go on this key.",
+      "fields": "Fields taken from the feed: where the feed says nothing, the card's value stays. Check them before publishing.",
+      "risky": "This card already has an identity of its own ({guid}): its feed has been published at least once. Adopting it changes its identity, and the apps that followed that feed will see another podcast.",
+      "confirm": "This card's feed was not submitted to any platform: adopt it anyway."
+    },
     "show": {
       "identity": "Inherited identity: {guid}",
       "computed": "(computed from the old feed's address, as Podcast Index knows it)",
@@ -1241,7 +1250,8 @@
       "signatures": "With an extension you will be asked to sign several times: once for the card, once per episode, and once per file copied to Blossom.",
       "card": "1. Publish the card",
       "episodes": "2. Import {n} episodes",
-      "then": "Then: publish the feed and compare it, and move the platforms (Distribution). Go to"
+      "then": "Then: publish the feed and compare it, and move the platforms (Distribution). Go to",
+      "adoptCard": "1. Update the card"
     },
     "noDate": "no date",
     "alreadyHere": "Already on this key: skipped.",
@@ -1260,7 +1270,8 @@
       "chooseKey": "Choose first which key the podcast lives on.",
       "sameShow": "The card on this key is already this show's: only the missing episodes are imported.",
       "protected": "This key already has a podcast card: import on a dedicated key. One podcast per key.",
-      "overLimit": "The batch is over the safety limit: choose fewer episodes."
+      "overLimit": "The batch is over the safety limit: choose fewer episodes.",
+      "confirmAdoption": "Confirm the adoption: this card already has an identity of its own."
     },
     "warnings": {
       "guid-calcolato": "The feed declares no podcast:guid: the one computed from its address ({guid}) applies, and it is the one inherited.",
@@ -1393,7 +1404,9 @@
     "noCipher": "Encryption is not available in this mode.",
     "locked": "Key locked: its password is needed to sign.",
     "cannotSign": "Signing is not available in this mode.",
-    "remoteGone": "The remote signer is not connected: sign in again."
+    "remoteGone": "The remote signer is not connected: sign in again.",
+    "remoteWaiting": "Waiting for approval on the remote signer (Amber, bunker): keep the signing app open and approve the request.",
+    "remoteTimeout": "The remote signer did not answer within {s} seconds. Check that the signing app is open and connected, then try again. If it happens again, sign out and back in by pasting the bunker address: it uses the relays the signer chose, which reach it even when the app is in the background."
   },
   "blossom": {
     "needSigner": "An identity that can sign is needed: Blossom authorises an upload with a signed event.",
@@ -1408,5 +1421,11 @@
     "signIn": "Sign in to publish.",
     "readOnly": "Read only: this identity has no way to sign here. Add an extension or a local key.",
     "another": "Write another"
+  },
+  "version": {
+    "modified": "with uncommitted changes",
+    "noCommit": "unknown commit",
+    "built": "Built on {date}",
+    "source": "source code"
   }
 }

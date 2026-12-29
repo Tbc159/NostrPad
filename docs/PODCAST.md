@@ -455,8 +455,16 @@ When the key already has a card, the import has two cases only:
   resumes: no question about the key, the card stays as it is, and only the
   missing episodes are published.
 - **Another podcast**: one podcast per key, so the imported one goes on a
-  **dedicated key**, without questions. Replacing a card that is out there
-  would turn that podcast into another show for everyone following it.
+  **dedicated key**. Replacing a card that is out there would turn that
+  podcast into another show for everyone following it.
+- **A card made for this podcast**: the user can **adopt** it instead. The
+  card takes the feed's fields where they differ, keeps its own where the feed
+  is empty (an email, a language), keeps the tags the import does not write,
+  and takes the inherited `podcast:guid`; then the episodes go on this key, as
+  for the same show. A card without a `podcast:guid` has never had its feed
+  published, so no app knows it and adopting it is safe. A card with another
+  identity has had a feed out there: the import lists the signs it finds and
+  asks for an explicit confirmation before changing it.
 
 The same rule holds in _Podcast → Show_: «Start another podcast» offers only a
 dedicated key.

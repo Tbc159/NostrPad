@@ -19,6 +19,8 @@ import {
 } from '@nmc/nostr-core'
 import { defineStore } from 'pinia'
 
+import { entroIlTempo } from '~/utils/attesa'
+
 /**
  * The user's identity and the signing of the events.
  *
@@ -47,6 +49,13 @@ let chiaveInMemoria: SecretKey | null = null
  * same reason as the key: its session is a credential.
  */
 let sessioneRemota: SessioneRemota | null = null
+
+/**
+ * How long a request to the remote signer may wait for its answer. Long
+ * enough to unlock the phone and read what is asked; short enough that a
+ * request lost on the way does not hold the page for ever.
+ */
+const ATTESA_FIRMATARIO_MS = 120_000
 
 /** The longest a page waits for the layout to restore the identity. */
 const ATTESA_RIPRISTINO_MS = 3000
@@ -209,6 +218,36 @@ export const useIdentity = defineStore('identity', () => {
   function chiudiRemota(): void {
     void sessioneRemota?.chiudi().catch(() => {})
     sessioneRemota = null
+  }
+
+  /**
+   * Requests sent to the remote signer and not answered yet. While there is
+   * one, the layout says what the page is waiting for: the approval on the
+   * phone or the bunker, not the network.
+   */
+  const richiesteRemote = ref(0)
+  const inAttesaFirmatario = computed(() => richiesteRemote.value > 0)
+
+  /**
+   * One request to the remote signer, with a time limit.
+   *
+   * The NIP-46 library waits for the answer for ever: a request the signer
+   * never receives — because it is not listening on the meeting relays, or
+   * the session is stale — would leave the page spinning with no outcome.
+   * Past the limit the request fails with a message that says what to do, and
+   * the session is closed, so the next attempt opens it again from scratch.
+   */
+  async function conFirmatario<T>(op: (s: SessioneRemota) => Promise<T>): Promise<T> {
+    const sessione = remota()
+    richiesteRemote.value += 1
+    try {
+      return await entroIlTempo(op(sessione), ATTESA_FIRMATARIO_MS, () => {
+        if (sessioneRemota === sessione) chiudiRemota()
+        return new Error(t('identity.remoteTimeout', { s: ATTESA_FIRMATARIO_MS / 1000 }))
+      })
+    } finally {
+      richiesteRemote.value -= 1
+    }
   }
 
   /** The remote signer, reconnected from the saved session when needed. */
@@ -511,8 +550,8 @@ export const useIdentity = defineStore('identity', () => {
     if (modo.value === 'nip46' && pubkey.value) {
       const pk = pubkey.value
       return {
-        encrypt: (testo) => remota().nip44.encrypt(pk, testo),
-        decrypt: (cifrato) => remota().nip44.decrypt(pk, cifrato),
+        encrypt: (testo) => conFirmatario((r) => r.nip44.encrypt(pk, testo)),
+        decrypt: (cifrato) => conFirmatario((r) => r.nip44.decrypt(pk, cifrato)),
       }
     }
 
@@ -556,7 +595,7 @@ export const useIdentity = defineStore('identity', () => {
     if (modo.value === 'nip46') {
       // The phone or the bunker approves; the event comes back signed by the
       // user's key, which never reaches this page.
-      return remota().firma(piano)
+      return conFirmatario((r) => r.firma(piano))
     }
 
     if (modo.value === 'locale') {
@@ -573,6 +612,7 @@ export const useIdentity = defineStore('identity', () => {
   return {
     modo,
     pubkey,
+    inAttesaFirmatario,
     npub,
     chiaveCifrata,
     sbloccato,

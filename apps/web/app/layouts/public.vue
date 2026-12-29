@@ -28,6 +28,7 @@ const route = useRoute()
     <main id="contenuto" class="flex flex-col gap-14">
       <slot />
     </main>
+    <AppVersione />
     <AuthSignInDialog />
     <AuthUnlockDialog />
   </div>
