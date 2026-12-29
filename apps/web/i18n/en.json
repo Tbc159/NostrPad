@@ -1421,5 +1421,11 @@
     "signIn": "Sign in to publish.",
     "readOnly": "Read only: this identity has no way to sign here. Add an extension or a local key.",
     "another": "Write another"
+  },
+  "version": {
+    "modified": "with uncommitted changes",
+    "noCommit": "unknown commit",
+    "built": "Built on {date}",
+    "source": "source code"
   }
 }

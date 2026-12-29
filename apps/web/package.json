@@ -1,6 +1,10 @@
 {
   "name": "@nmc/web",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tbc159/NostrPad"
+  },
   "private": true,
   "type": "module",
   "description": "Client web Nostr — app Nuxt 4",

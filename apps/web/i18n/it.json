@@ -1421,5 +1421,11 @@
     "signIn": "Accedi per pubblicare.",
     "readOnly": "Sola lettura: questa identità qui non può firmare. Aggiungi un’estensione o una chiave locale.",
     "another": "Scrivine un altro"
+  },
+  "version": {
+    "modified": "con modifiche non committate",
+    "noCommit": "commit sconosciuto",
+    "built": "Compilata il {date}",
+    "source": "codice sorgente"
   }
 }

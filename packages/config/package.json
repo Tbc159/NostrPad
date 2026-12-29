@@ -1,6 +1,6 @@
 {
   "name": "@nmc/config",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Preset di configurazione condivisi fra i package del monorepo",

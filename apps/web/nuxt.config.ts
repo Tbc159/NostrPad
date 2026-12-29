@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 
 import { punteggiaturaAttaccata } from './compiler/punteggiatura'
+import { versioneApp } from './compiler/versione'
 
 /*
  * The publication's base path.
@@ -33,6 +34,16 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg`.replace(/\/{2,}/g, '/') },
       ],
     },
+  },
+
+  /*
+   * What is running: version, commit and source repository, fixed when the app
+   * is built (see compiler/versione.ts) and shown at the foot of every page.
+   * In the app config, not the runtime one: an environment variable must not
+   * be able to say that a copy is something it is not.
+   */
+  appConfig: {
+    versione: versioneApp(),
   },
 
   modules: ['@pinia/nuxt'],
