@@ -21,6 +21,17 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## 2026-12-29 — The client name drops "beta"
+
+### Changed
+
+- The `client` tag added at signing time is now `["client", "NostrPad"]`, and
+  the generator written in podcast feeds is `NostrPad`. Both were
+  `NostrPad-beta`. Events published earlier keep the old value; the next feed
+  published after this change carries the new generator.
+
+---
+
 ## 2026-12-11 — NostrPad beta: the redesigned client
 
 Developed on `feature/ux-consolidation`, on top of `feature/nsite-feed`; to be

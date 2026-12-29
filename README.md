@@ -40,7 +40,7 @@ Anything the client can publish, it can also list and — where the protocol
 allows it — reopen and correct. **Correcting an event never silently drops
 what this client does not model**: the tags another client wrote come back to
 the form and go back out with the event. Every published event carries
-`["client", "NostrPad-beta"]` (NIP-89), added at signing time: it is never part
+`["client", "NostrPad"]` (NIP-89), added at signing time: it is never part
 of a form, and it cannot be changed.
 
 ### The podcast, without a host

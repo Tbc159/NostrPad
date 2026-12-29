@@ -40,7 +40,7 @@ describe('the client tag', () => {
         CTX,
       ),
     ]
-    for (const t of casi) expect(tagClient(perLaFirma(t))).toEqual([['client', 'NostrPad-beta']])
+    for (const t of casi) expect(tagClient(perLaFirma(t))).toEqual([['client', 'NostrPad']])
   })
 
   it('is not put on the Blossom token, which is not a published event', () => {

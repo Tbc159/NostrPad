@@ -514,7 +514,7 @@ feed's email.
 
 ## The tags we do not know, and the `client` tag
 
-Every event that leaves here carries `["client", "NostrPad-beta"]` (NIP-89):
+Every event that leaves here carries `["client", "NostrPad"]` (NIP-89):
 it says what composed it. It is added at signing time — it never appears in a
 form or a preview, and it cannot be chosen — and it replaces another client's
 name when you republish an event read elsewhere, because that new event is

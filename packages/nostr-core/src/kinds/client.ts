@@ -24,7 +24,7 @@ import type { EventTemplate } from './types.js'
  */
 
 /** The name this client declares itself with. Hard-wired: not configurable. */
-export const NOME_CLIENT = 'NostrPad-beta'
+export const NOME_CLIENT = 'NostrPad'
 
 /** The tag name, for whoever has to recognise it without typing it by hand. */
 export const TAG_CLIENT = 'client'
