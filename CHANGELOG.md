@@ -21,6 +21,17 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## 2026-12-29 — The same footer on every page
+
+### Changed
+
+- The home page's footer — the mark, «NostrPad», «Open source · runs in your
+  browser» — is now the foot of **every** page, public and in the app
+  (`AppPiede`), with the running version and commit next to the mark and a
+  link to the source code. It replaces the separate version line.
+
+---
+
 ## 2026-12-29 — Adopting a podcast card, remote signatures that end, the version on screen
 
 ### Added

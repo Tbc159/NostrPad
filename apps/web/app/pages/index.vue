@@ -65,16 +65,6 @@ const soon = ['delegated', 'domains', 'lightning', 'imageEditing']
         </li>
       </ul>
     </section>
-
-    <footer
-      class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bordo)] pt-5 text-sm text-[var(--testo-tenue)]"
-    >
-      <span class="flex items-center gap-2">
-        <BrandLogo :size="20" />
-        {{ t('brand') }}
-      </span>
-      <span>{{ t('home.footer') }}</span>
-    </footer>
   </div>
 </template>
 
