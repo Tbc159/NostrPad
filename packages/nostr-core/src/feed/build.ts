@@ -18,7 +18,7 @@ import { podcastGuidPerUrl } from '../utils/uuid.js'
  *   answered, and a static file has to be **deterministic** — the same events
  *   must give the same bytes, hence the same hash, or every check would
  *   republish an identical feed;
- * - the generator is NostrPad-beta;
+ * - the generator is NostrPad;
  * - Markdown → HTML is passed in by the caller, so this module stays pure and
  *   isomorphic.
  *
@@ -29,7 +29,7 @@ import { podcastGuidPerUrl } from '../utils/uuid.js'
  * declare.
  */
 
-export const FEED_GENERATOR = 'NostrPad-beta'
+export const FEED_GENERATOR = 'NostrPad'
 
 /**
  * The OP3 download-measurement prefix (https://op3.dev): players fetch the

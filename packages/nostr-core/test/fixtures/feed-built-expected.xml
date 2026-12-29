@@ -9,7 +9,7 @@
     <description>A show &lt;for&gt; testing</description>
     <link>https://example.com/show</link>
     <language>it</language>
-    <generator>NostrPad-beta</generator>
+    <generator>NostrPad</generator>
     <atom:link href="https://npub1.example/feed.xml" rel="self" type="application/rss+xml"/>
     <podcast:guid>2977094a-c6b7-5d6c-9886-e3337ff33d87</podcast:guid>
     <image>
