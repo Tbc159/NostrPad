@@ -536,7 +536,6 @@
       "explain": "Elaborazione dei media e copia dei file che i browser non possono leggere (CORS), per esempio gli episodi importati da un altro host. Il servizio è quello di questa installazione: qui si inserisce solo la tua chiave.",
       "code": "Codice di autenticazione",
       "ifYouHave": "se lo possiedi",
-      "address": "Indirizzo del servizio:",
       "codeInfo": "Resta solo in questo browser, in chiaro: non è un’identità e non firma nulla, ma apre il servizio. Non condividerla.",
       "codeSet": "chiave impostata",
       "save": "Salva la chiave",
@@ -831,7 +830,7 @@
       "domainHint": "Il tuo reverse proxy punta al gateway: puoi cambiare gateway senza cambiare indirizzo.",
       "yourAddress": "L’indirizzo del tuo feed",
       "noCheck": "NostrPad non può provare il tuo dominio dal browser (il gateway non manda le intestazioni CORS): apri l’indirizzo in una nuova scheda e controlla che compaia il feed.",
-      "chooseFirst": "Scegli prima di inviare il feed alle piattaforme: un feed statico non può reindirizzare le app a un nuovo indirizzo.",
+      "chooseFirst": "Scegli prima di inviare il feed alle piattaforme: un feed statico non può reindirizzare le app a un nuovo indirizzo. Se la scheda non ne ha ancora uno, «Prepara» salva nella scheda quello scelto qui.",
       "save": "Salvalo nella scheda del podcast",
       "saved": "Salvato nella scheda",
       "current": "La scheda dice: {url}"
@@ -1239,7 +1238,8 @@
     },
     "already": {
       "title": "Dove è già distribuito",
-      "hint": "Incolla il link dello show sulle piattaforme dove c’è già: lì seguirà il redirect dal vecchio host, e la scheda Distribuzione ti ricorderà di non inviarlo di nuovo."
+      "hint": "Incolla il link dello show sulle piattaforme dove c’è già: lì seguirà il redirect dal vecchio host, e la scheda Distribuzione ti ricorderà di non inviarlo di nuovo.",
+      "spotify": "Spotify: già presente. Il feed viene da Spotify for Creators, che lo distribuisce lì, e la pagina dello show entra nella scheda: la scheda Distribuzione lo sa, e mostrerà il reindirizzamento invece dell’invio."
     },
     "episodes": {
       "title": "4 · Episodi e file",
@@ -1300,7 +1300,8 @@
       "senza-audio": "«{episode}» non ha un audio (enclosure): non può diventare un episodio e verrà saltato.",
       "html-descrizioni": "{n} episodi hanno descrizioni in HTML: diventano testo semplice (YouTube rifiuta l’HTML) e le note passano in Markdown."
     },
-    "sameServer": "Non tentato: {host} non ha lasciato scaricare un file precedente di questo import ({why})."
+    "sameServer": "Non tentato: {host} non ha lasciato scaricare un file precedente di questo import ({why}).",
+    "keptOriginalCover": "La copertina dello show {name} resta all’indirizzo originale ({why}): sostituiscila da Show, caricando l’immagine, quando hai il file."
   },
   "platforms": {
     "needIdentity": "Serve un’identità: le piattaforme si valutano sulla scheda della chiave che pubblica.",

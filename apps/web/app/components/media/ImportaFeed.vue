@@ -73,6 +73,23 @@ const tipi = computed(() => [
   { value: 'serial', label: t('feedDetails.serial') },
 ])
 
+/*
+ * A feed of Spotify for Creators is on Spotify by construction, and its <link>
+ * — the show's page there — already goes into the card as a website, where the
+ * Distribution tab recognises it. So Spotify is not asked about.
+ */
+const spotifyNoto = computed(
+  () => imp.aperto.value?.podcast.ospitatoDa === 'spotify' && !!imp.aperto.value.podcast.sito,
+)
+const piattaformeDaChiedere = computed(() =>
+  [
+    { id: 'apple', nome: 'Apple Podcasts' },
+    { id: 'spotify', nome: 'Spotify' },
+    { id: 'amazon', nome: 'Amazon Music' },
+    { id: 'youtube', nome: 'YouTube' },
+  ].filter((p) => !(p.id === 'spotify' && spotifyNoto.value)),
+)
+
 /** The card is published, or the one on the key already carries this show's identity. */
 const schedaPronta = computed(
   () =>
@@ -384,14 +401,10 @@ const restatiAllOriginale = computed(() => imp.restatiOriginali.value.size > 0)
           <div v-if="!imp.stessoShow.value" class="flex flex-col gap-2">
             <p class="font-medium">{{ t('import.already.title') }}</p>
             <p class="text-sm text-[var(--testo-tenue)]">{{ t('import.already.hint') }}</p>
+            <p v-if="spotifyNoto" class="text-sm">{{ t('import.already.spotify') }}</p>
             <div class="grid gap-2 sm:grid-cols-2">
               <BaseField
-                v-for="p in [
-                  { id: 'apple', nome: 'Apple Podcasts' },
-                  { id: 'spotify', nome: 'Spotify' },
-                  { id: 'amazon', nome: 'Amazon Music' },
-                  { id: 'youtube', nome: 'YouTube' },
-                ]"
+                v-for="p in piattaformeDaChiedere"
                 :key="p.id"
                 v-slot="{ id }"
                 :label="p.nome"

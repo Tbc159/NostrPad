@@ -70,6 +70,21 @@ const host = computed(() => {
 })
 const copied = ref(false)
 
+/*
+ * The address is written into the card before the first feed is built, when
+ * the card has none yet: the feed then declares it (`atom:link`,
+ * `itunes:new-feed-url`) from its very first version, and the choice follows
+ * the key to every device. An address already in the card is never replaced
+ * here: changing it is the explicit «Save» above.
+ */
+const salvaPrima = computed(
+  () => !nsite.cardAddress.value && addressValid.value && identity.puoFirmare,
+)
+async function prepara(): Promise<void> {
+  if (salvaPrima.value && !(await nsite.saveAddress(path.value, chosenAddress.value))) return
+  await nsite.prepare(path.value)
+}
+
 async function copy(): Promise<void> {
   if (!url.value) return
   await navigator.clipboard.writeText(url.value)
@@ -207,7 +222,7 @@ const caddy = computed(
           variant="primario"
           :loading="nsite.busy.value === 'preparing'"
           :disabled="!url || !!nsite.busy.value"
-          @click="nsite.prepare(path)"
+          @click="prepara"
         >
           {{ t('feed.prepare') }}
         </BaseButton>

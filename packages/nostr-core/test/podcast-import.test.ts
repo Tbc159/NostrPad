@@ -5,11 +5,13 @@ import { confrontaFeed, riassumiFeedPodcast, testoDaHtml } from '../src/feed/ind
 import { accettaUpload } from '../src/media/blossom.js'
 import { TIPO_AUDIO, scaricaFile } from '../src/media/download.js'
 import {
+  daSpotifyForCreators,
   durataInSecondi,
   leggiFeedEsterno,
   paginaDiPiattaforma,
   type EsitoImport,
 } from '../src/podcast/import.js'
+import { PIATTAFORME, urlShowSu } from '../src/podcast/platforms.js'
 
 /**
  * Reading another host's feed to move the podcast to NostrPad, and checking before
@@ -86,6 +88,37 @@ describe('importing the real Spotify feed', () => {
     expect(esito.pesoTotale).toBe(4806001 + 4376759)
     expect(esito.episodiSenzaPeso).toBe(0)
     expect(esito.nonRiportati).toEqual([])
+  })
+})
+
+describe('a feed from Spotify for Creators', () => {
+  it('is recognised, so Spotify need not be asked about', async () => {
+    const esito = aperto(await leggiFeedEsterno(ANCHOR, URL_ANCHOR))
+    expect(esito.podcast.ospitatoDa).toBe('spotify')
+    // Without the address it was read from, its own <atom:link> says so.
+    expect(aperto(await leggiFeedEsterno(ANCHOR)).podcast.ospitatoDa).toBe('spotify')
+  })
+
+  it('is recognised by any one of its signs', () => {
+    expect(daSpotifyForCreators({ urlSorgente: URL_ANCHOR })).toBe(true)
+    expect(daSpotifyForCreators({ sito: 'https://creators.spotify.com/pod/show/x' })).toBe(true)
+    expect(daSpotifyForCreators({ generatore: 'Anchor Podcasts' })).toBe(true)
+    expect(daSpotifyForCreators({ generatore: 'Spotify for Creators' })).toBe(true)
+    expect(daSpotifyForCreators({ self: 'https://feeds.buzzsprout.com/1.rss' })).toBe(false)
+    expect(daSpotifyForCreators({ sito: 'https://anchor.fm.example.com/' })).toBe(false)
+  })
+
+  it('is not taken for another host', async () => {
+    expect(aperto(await leggiFeedEsterno(COMPLETO)).podcast.ospitatoDa).toBeUndefined()
+  })
+
+  it("has its show page counted as Spotify's", async () => {
+    const spotify = PIATTAFORME.find((p) => p.id === 'spotify')!
+    const sito = aperto(await leggiFeedEsterno(ANCHOR, URL_ANCHOR)).podcast.sito!
+    expect(urlShowSu(spotify, [sito])).toBe(sito)
+    expect(urlShowSu(spotify, ['https://open.spotify.com/show/abc'])).toBe(
+      'https://open.spotify.com/show/abc',
+    )
   })
 })
 

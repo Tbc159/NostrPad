@@ -2,9 +2,10 @@
 
 Everything that has changed in NostrPad (formerly NostrMediaClient), newest first.
 
-The project has no released versions yet: the sections below are dated
-milestones, each one a block of work that was finished, verified and merged
-into `main`. Within a section the entries follow the conventions of
+The first released version is **0.1.0** (git tag `v0.1.0`). Before it, and
+within it, the sections are dated milestones, each one a block of work that
+was finished, verified and merged into `main`; a version heading marks where a
+release was cut. Within a section the entries follow the conventions of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Added, Changed,
 Fixed, Removed.
 
@@ -18,6 +19,42 @@ Two things are worth knowing when reading what follows:
   event and relays that do not, so an outcome is reported per relay rather
   than reduced to a success or a failure. Several entries below only make
   sense in that light.
+
+---
+
+## [0.1.0] — 2026-12-30
+
+The first tagged version: everything below this heading, down to the start
+of the project. It is the version published as an nsite on the project's own
+infrastructure, and it says so at the foot of every page («NostrPad v0.1.0 ·
+<commit>»).
+
+---
+
+## 2026-12-30 — Closing 0.1.0: Spotify for Creators, the show cover, the feed address, the service
+
+### Changed
+
+- **A feed from Spotify for Creators is recognised** (formerly Anchor: its
+  address on anchor.fm, its `<link>` on the show's page there, or its
+  generator). The import no longer asks whether the show is on Spotify — it is,
+  by construction — and the show's page there counts as Spotify's in the
+  Distribution tab, which shows the redirect instead of a submission.
+- **The feed's address is saved into the card before the first feed**, when
+  the card has none: «Prepare» writes the chosen address first, so the feed
+  declares it (`atom:link`, `itunes:new-feed-url`) from its very first
+  version. An address already in the card is changed only with «Save».
+
+- **No external service address in the repository.** `mediaManagerUrl` is
+  empty by default: whoever installs the app sets it when building
+  (`NUXT_PUBLIC_MEDIA_MANAGER_URL`). _Settings → External services_ no longer
+  shows it — the user only enters their key — and says when the installation
+  has no service.
+
+### Fixed
+
+- A show cover the import could not copy now points to _Show_ to replace it,
+  not to _Episodes_.
 
 ---
 

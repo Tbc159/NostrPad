@@ -529,7 +529,7 @@ export function useImportPodcast() {
         const r = await sistemaFile(campi.immagine, 'immagine', { copia: true })
         if (r.nonCopiato) {
           noteScheda.value.push(
-            t('import.keptOriginal', {
+            t('import.keptOriginalCover', {
               name: nomeDaUrl(campi.immagine, 'immagine'),
               why: r.nonCopiato,
             }),

@@ -54,7 +54,9 @@ export const PIATTAFORME: readonly Piattaforma[] = [
     id: 'spotify',
     nome: 'Spotify',
     sottoponiSu: 'https://creators.spotify.com/',
-    dominiShow: ['open.spotify.com'],
+    // The show's page on Spotify for Creators counts too: a show hosted there
+    // is on Spotify by construction, and its feed's <link> points there.
+    dominiShow: ['open.spotify.com', 'creators.spotify.com', 'podcasters.spotify.com'],
     legge: 'feed',
     requisiti: ['copertina-quadrata', 'email', 'descrizione', 'episodio-mp3'],
     verificaProprieta:

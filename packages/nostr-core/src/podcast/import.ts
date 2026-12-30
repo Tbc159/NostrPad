@@ -31,6 +31,12 @@ export interface PodcastImportato {
   tipo?: TipoPodcast
   /** The channel's `<link>`: the show's site, which becomes the first `website`. */
   sito?: string
+  /**
+   * The host the feed comes from, when it is one that also distributes the
+   * show: a feed of Spotify for Creators (formerly Anchor) is on Spotify by
+   * construction, so nobody needs to be asked whether it is.
+   */
+  ospitatoDa?: 'spotify'
   /** The identity to inherit. */
   podcastGuid?: string
   /** True when the feed did not declare it and it was computed from its address. */
@@ -286,6 +292,41 @@ export function paginaDiPiattaforma(url: string): string | null {
  *        computed from its address: the import needs that address to inherit
  *        the identity.
  */
+const DOMINI_SPOTIFY_FOR_CREATORS = [
+  'anchor.fm',
+  'creators.spotify.com',
+  'podcasters.spotify.com',
+] as const
+
+function suDominio(url: string | undefined, domini: readonly string[]): boolean {
+  if (!url) return false
+  try {
+    const h = new URL(url).hostname.toLowerCase()
+    return domini.some((d) => h === d || h.endsWith(`.${d}`))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether a feed comes from Spotify for Creators (formerly Anchor): its own
+ * address or the one it was read from is on anchor.fm, its `<link>` is the
+ * show's page there, or its generator says so. Any one of them is enough.
+ */
+export function daSpotifyForCreators(segni: {
+  self?: string
+  urlSorgente?: string
+  sito?: string
+  generatore?: string
+}): boolean {
+  return (
+    suDominio(segni.self, DOMINI_SPOTIFY_FOR_CREATORS) ||
+    suDominio(segni.urlSorgente, DOMINI_SPOTIFY_FOR_CREATORS) ||
+    suDominio(segni.sito, DOMINI_SPOTIFY_FOR_CREATORS) ||
+    /\b(anchor|spotify for creators)\b/i.test(segni.generatore ?? '')
+  )
+}
+
 export async function leggiFeedEsterno(xml: string, urlSorgente?: string): Promise<EsitoImport> {
   if (!/<rss\b/i.test(xml)) {
     throw new Error(
@@ -362,6 +403,14 @@ export async function leggiFeedEsterno(xml: string, urlSorgente?: string): Promi
     ...(tagIn(canale, 'itunes:author') ? { autore: tagIn(canale, 'itunes:author') as string } : {}),
     ...(tipo === 'serial' || tipo === 'episodic' ? { tipo } : {}),
     ...(tagIn(canale, 'link') ? { sito: tagIn(canale, 'link') as string } : {}),
+    ...(daSpotifyForCreators({
+      ...(self ? { self } : {}),
+      ...(urlSorgente ? { urlSorgente } : {}),
+      ...(tagIn(canale, 'link') ? { sito: tagIn(canale, 'link') as string } : {}),
+      ...(tagIn(canale, 'generator') ? { generatore: tagIn(canale, 'generator') as string } : {}),
+    })
+      ? { ospitatoDa: 'spotify' as const }
+      : {}),
     ...(podcastGuid ? { podcastGuid } : {}),
     podcastGuidCalcolato: !dichiarato && !!podcastGuid,
     explicit: esplicito(tagIn(canale, 'itunes:explicit')),
