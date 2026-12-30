@@ -831,7 +831,7 @@
       "domainHint": "Your reverse proxy points to the gateway: you can change gateway without changing the address.",
       "yourAddress": "Your feed address",
       "noCheck": "NostrPad cannot test your domain from the browser (the gateway sends no CORS headers): open the address in a new tab and check that the feed appears.",
-      "chooseFirst": "Choose before you submit the feed to the platforms: a static feed cannot redirect apps to a new address.",
+      "chooseFirst": "Choose before you submit the feed to the platforms: a static feed cannot redirect apps to a new address. If the card has none yet, «Prepare» saves the one chosen here into the card.",
       "save": "Save it in the podcast card",
       "saved": "Saved in the card",
       "current": "The card says: {url}"
@@ -1239,7 +1239,8 @@
     },
     "already": {
       "title": "Where it is already listed",
-      "hint": "Paste the show's link on the platforms where it already is: there it will follow the redirect from the old host, and the Distribution tab will remind you not to submit it again."
+      "hint": "Paste the show's link on the platforms where it already is: there it will follow the redirect from the old host, and the Distribution tab will remind you not to submit it again.",
+      "spotify": "Spotify: already there. The feed comes from Spotify for Creators, which distributes it there, and the show's page goes into the card: the Distribution tab knows it, and will show the redirect instead of a submission."
     },
     "episodes": {
       "title": "4 · Episodes and files",
@@ -1300,7 +1301,8 @@
       "senza-audio": "«{episode}» has no audio (enclosure): it cannot become an episode and will be skipped.",
       "html-descrizioni": "{n} episodes have HTML descriptions: they become plain text (YouTube refuses HTML) and the notes become Markdown."
     },
-    "sameServer": "Not tried: {host} did not let an earlier file of this import be downloaded ({why})."
+    "sameServer": "Not tried: {host} did not let an earlier file of this import be downloaded ({why}).",
+    "keptOriginalCover": "The show's cover {name} stays at its original address ({why}): replace it from Show, uploading the image, when you have the file."
   },
   "platforms": {
     "needIdentity": "An identity is needed: the platforms are checked against the card of the key that publishes.",
