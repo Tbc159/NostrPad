@@ -484,9 +484,14 @@ dedicated key.
    copied to Blossom automatically.** A file that cannot be copied (Spotify's
    CDN, for one, does not let a browser download its files) stays at its
    original address: the episode is published and plays, and _Podcast →
-   Episodes_ marks it, to be replaced once the file is downloaded from the old
-   host's panel — same GUID and date, with a deletion request (NIP-09) for the
-   old version. **Episodes without a GUID** take their original audio URL as
+   Episodes_ marks it. A server that lets no file be read is tried once per
+   run: its other files are not attempted again, and say so. Later, once the
+   external service's key is entered (_Settings → External services_; the
+   service's address is the installation's), «Copy the files of N episodes to
+   Blossom» in _Podcast → Episodes_ copies them all in one go — same GUID and
+   date, with a deletion request (NIP-09) for the old version. Without the
+   service, a file is replaced by hand after downloading it from the old
+   host's panel. **Episodes without a GUID** take their original audio URL as
    GUID, which is how the apps already knew them. The audio's size, declared
    by the old feed or measured on upload, is saved in the episode (a fourth
    element of its `audio` tag), so the feed never has to ask a server that

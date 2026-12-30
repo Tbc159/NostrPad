@@ -81,6 +81,26 @@ export async function titoloPerUrl(
   return `${prefisso}${(await sha256Hex(url)).slice(0, 16)}`
 }
 
+/**
+ * A file that could not be downloaded, and whether the cause is the server's.
+ *
+ * `delServer` is true when the direct read failed without an answer — what a
+ * browser sees of a server without CORS, or of one it cannot reach — and the
+ * service could not stand in for it, or there is none. That holds for every
+ * file on the same server, so whoever downloads many of them can stop trying
+ * after the first. An HTTP error or a file of the wrong type is about that one
+ * file: `delServer` is false.
+ */
+export class ErroreScaricamento extends Error {
+  constructor(
+    message: string,
+    readonly delServer: boolean,
+  ) {
+    super(message)
+    this.name = 'ErroreScaricamento'
+  }
+}
+
 function accettato(tipo: string, atteso: TipoAtteso): boolean {
   const base = tipo.toLowerCase().split(';')[0]?.trim() ?? ''
   return atteso.tipi.some((t) => (t.endsWith('/') ? base.startsWith(t) : base === t))
@@ -101,9 +121,17 @@ export async function scaricaFile(
   const eseguiFetch = opzioni.fetch ?? globalThis.fetch
   const leggi = `legger${atteso.pronome}`
   let primoErrore: string
+  // No answer at all: what a browser sees of a server without CORS.
+  let senzaRisposta = false
 
   try {
-    const risposta = await eseguiFetch(url, { mode: 'cors' })
+    let risposta: Response
+    try {
+      risposta = await eseguiFetch(url, { mode: 'cors' })
+    } catch (e) {
+      senzaRisposta = true
+      throw e
+    }
     if (!risposta.ok) throw new Error(`il server ha risposto ${risposta.status}`)
     const blob = await risposta.blob()
     if (blob.type && !accettato(blob.type, atteso)) {
@@ -115,8 +143,11 @@ export async function scaricaFile(
   }
 
   if (!opzioni.mediaManager) {
-    throw new Error(
-      `${primoErrore}: il server non permette di ${leggi} da un’altra pagina, e non c’è un servizio configurato che ${atteso.pronome} scarichi al posto tuo.`,
+    throw new ErroreScaricamento(
+      senzaRisposta
+        ? `${primoErrore}: il server non permette di ${leggi} da un’altra pagina, e non c’è un servizio configurato che ${atteso.pronome} scarichi al posto tuo.`
+        : primoErrore,
+      senzaRisposta,
     )
   }
 
@@ -131,8 +162,9 @@ export async function scaricaFile(
     return { blob, via: 'servizio' }
   } catch (e) {
     const secondo = e instanceof Error ? e.message : String(e)
-    throw new Error(
+    throw new ErroreScaricamento(
       `${primoErrore}: il server non permette di ${leggi} da un’altra pagina, e nemmeno il servizio è riuscito a scaricar${atteso.pronome} (${secondo}).`,
+      senzaRisposta,
     )
   }
 }
@@ -142,4 +174,49 @@ export function scaricaImmagine(
   opzioni: OpzioniScaricaImmagine = {},
 ): Promise<ImmagineScaricata> {
   return scaricaFile(url, IMMAGINE, opzioni)
+}
+
+/**
+ * The servers whose files could not be read, during one run over many files.
+ *
+ * Importing a podcast copies one file per episode, nearly always from the
+ * same host. When that host lets no browser read its files and the service
+ * cannot stand in, every attempt fails the same way — slowly, when the service
+ * is configured but out of reach. The first failure is remembered by host and
+ * the following files from it are not tried again. A new run starts afresh:
+ * a key entered in the meantime, a service back online, are given their
+ * chance.
+ */
+export class ServerNonLeggibili {
+  private readonly motivi = new Map<string, string>()
+
+  private static host(url: string): string | null {
+    try {
+      return new URL(url).host.toLowerCase()
+    } catch {
+      return null
+    }
+  }
+
+  /** Why the server of this URL was given up on, or `null` when it was not. */
+  motivo(url: string): string | null {
+    const host = ServerNonLeggibili.host(url)
+    return host ? (this.motivi.get(host) ?? null) : null
+  }
+
+  /** Remembers the server of this URL, when the error was the server's. */
+  ricorda(url: string, errore: unknown): void {
+    if (!(errore instanceof ErroreScaricamento) || !errore.delServer) return
+    const host = ServerNonLeggibili.host(url)
+    if (host && !this.motivi.has(host)) this.motivi.set(host, errore.message)
+  }
+
+  /** The hosts given up on, for a summary. */
+  get host(): string[] {
+    return [...this.motivi.keys()]
+  }
+
+  azzera(): void {
+    this.motivi.clear()
+  }
 }

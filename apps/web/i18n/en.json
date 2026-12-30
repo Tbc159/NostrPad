@@ -533,9 +533,19 @@
     },
     "services": {
       "title": "External services",
-      "explain": "Media processing and the automatic copy of files that browsers cannot read (CORS). Not available yet: until then those steps are done by hand.",
+      "explain": "Media processing and the copy of files that browsers cannot read (CORS), such as the episodes imported from another host. The service is this installation's: here you only enter your key.",
       "code": "Authentication code",
-      "ifYouHave": "if you have one"
+      "ifYouHave": "if you have one",
+      "address": "Service address:",
+      "codeInfo": "It stays in this browser only, in the clear: it is not an identity and signs nothing, but it opens the service. Do not share it.",
+      "codeSet": "key set",
+      "save": "Save the key",
+      "remove": "Remove the key",
+      "check": "Check the service",
+      "saved": "Key saved in this browser. It applies at once, to the import and the copy to Blossom too.",
+      "healthy": "The service answers.",
+      "unhealthy": "The service does not answer, or does not accept the key: the copies of files that browsers cannot read stay to be done by hand.",
+      "none": "This installation has no external service."
     },
     "advanced": {
       "title": "Advanced: endpoints for this browser",
@@ -1057,7 +1067,15 @@
       "text": "Podcast apps will see the episode only after the feed is republished. It takes one more signature.",
       "go": "Rebuild and publish the feed",
       "later": "Later"
-    }
+    },
+    "copyAllInfo": "{n} episodes still have their audio or image on the old host. The copy downloads them from there, uploads them to Blossom and publishes each episode again with the same GUID and date, like «Replace». It is done once: new episodes are born on Blossom.",
+    "copyNoService": "Without the external service only the files of servers that let the browser read them (CORS) can be copied. The service key goes in Settings → External services.",
+    "copyAll": "Copy the files of {n} episodes to Blossom",
+    "copying": "Copying the files of «{title}» to Blossom…",
+    "copied": "Files copied to Blossom, episode published again.",
+    "copySummary": "Copy finished: {ok} episodes published again with their files on Blossom, {ko} failed.",
+    "copyServers": "These servers do not let their files be downloaded, and were not tried again: {list}.",
+    "copyThenFeed": "Rebuild the feed so the apps get the new files:"
   },
   "uploader": {
     "lead": "The file goes to a Blossom server. Only afterwards, and only if you want, a Nostr post points to it.",
@@ -1281,7 +1299,8 @@
       "senza-guid": "«{episode}» has no GUID: the apps know it by its audio address, which becomes its GUID. So the file can be copied to Blossom without it looking like a new episode.",
       "senza-audio": "«{episode}» has no audio (enclosure): it cannot become an episode and will be skipped.",
       "html-descrizioni": "{n} episodes have HTML descriptions: they become plain text (YouTube refuses HTML) and the notes become Markdown."
-    }
+    },
+    "sameServer": "Not tried: {host} did not let an earlier file of this import be downloaded ({why})."
   },
   "platforms": {
     "needIdentity": "An identity is needed: the platforms are checked against the card of the key that publishes.",

@@ -533,9 +533,19 @@
     },
     "services": {
       "title": "Servizi esterni",
-      "explain": "Elaborazione dei media e copia automatica dei file che i browser non possono leggere (CORS). Non ancora disponibile: fino ad allora quei passaggi si fanno a mano.",
+      "explain": "Elaborazione dei media e copia dei file che i browser non possono leggere (CORS), per esempio gli episodi importati da un altro host. Il servizio è quello di questa installazione: qui si inserisce solo la tua chiave.",
       "code": "Codice di autenticazione",
-      "ifYouHave": "se lo possiedi"
+      "ifYouHave": "se lo possiedi",
+      "address": "Indirizzo del servizio:",
+      "codeInfo": "Resta solo in questo browser, in chiaro: non è un’identità e non firma nulla, ma apre il servizio. Non condividerla.",
+      "codeSet": "chiave impostata",
+      "save": "Salva la chiave",
+      "remove": "Togli la chiave",
+      "check": "Verifica il servizio",
+      "saved": "Chiave salvata in questo browser. Vale da subito, anche per l’import e la copia su Blossom.",
+      "healthy": "Il servizio risponde.",
+      "unhealthy": "Il servizio non risponde, o non accetta la chiave: le copie dei file che i browser non possono leggere restano da fare a mano.",
+      "none": "Questa installazione non ha un servizio esterno."
     },
     "advanced": {
       "title": "Avanzate: indirizzi solo per questo browser",
@@ -1057,7 +1067,15 @@
       "text": "Le app di podcast vedranno l’episodio solo dopo che il feed viene ripubblicato. Serve una firma in più.",
       "go": "Ricostruisci e pubblica il feed",
       "later": "Più tardi"
-    }
+    },
+    "copyAllInfo": "{n} episodi hanno ancora l’audio o l’immagine sul vecchio host. La copia li scarica da lì, li carica su Blossom e ripubblica ogni episodio con lo stesso GUID e la stessa data, come «Sostituisci». Si fa una volta: gli episodi nuovi nascono già su Blossom.",
+    "copyNoService": "Senza il servizio esterno si possono copiare solo i file dei server che lasciano leggere al browser (CORS). La chiave del servizio si inserisce in Impostazioni → Servizi esterni.",
+    "copyAll": "Copia su Blossom i file di {n} episodi",
+    "copying": "Copio i file di «{title}» su Blossom…",
+    "copied": "File copiati su Blossom, episodio ripubblicato.",
+    "copySummary": "Copia finita: {ok} episodi ripubblicati con i file su Blossom, {ko} non riusciti.",
+    "copyServers": "Questi server non lasciano scaricare i loro file, e non sono stati ritentati: {list}.",
+    "copyThenFeed": "Rigenera il feed perché le app ricevano i file nuovi:"
   },
   "uploader": {
     "lead": "Il file va su un server Blossom. Solo dopo, e solo se vuoi, un post Nostr punta a lui.",
@@ -1281,7 +1299,8 @@
       "senza-guid": "«{episode}» non ha un GUID: le app lo riconoscono dall’indirizzo dell’audio, che diventa il suo GUID. Così il file si può copiare su Blossom senza che sembri un episodio nuovo.",
       "senza-audio": "«{episode}» non ha un audio (enclosure): non può diventare un episodio e verrà saltato.",
       "html-descrizioni": "{n} episodi hanno descrizioni in HTML: diventano testo semplice (YouTube rifiuta l’HTML) e le note passano in Markdown."
-    }
+    },
+    "sameServer": "Non tentato: {host} non ha lasciato scaricare un file precedente di questo import ({why})."
   },
   "platforms": {
     "needIdentity": "Serve un’identità: le piattaforme si valutano sulla scheda della chiave che pubblica.",

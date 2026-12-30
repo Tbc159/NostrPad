@@ -3,6 +3,7 @@ import { linkEventoEsterno, toNpub, type PiattaformaClient } from '@nmc/nostr-co
 
 import type { IdentitaSalvata } from '~/stores/identity'
 import { campiEndpoint, useConfigurazione, type CampoEndpoint } from '~/stores/configurazione'
+import { useMediaManager } from '~/stores/mediamanager'
 import { useProfiloProprio } from '~/stores/profiloProprio'
 import { useSincronizzazione, type QualeLista } from '~/stores/sincronizzazione'
 
@@ -16,6 +17,25 @@ const config = computed(() => configSafe.value)
 const configurazione = useConfigurazione()
 const { theme, setTheme } = useTheme()
 const op3 = useOp3()
+
+/*
+ * The external service: its address is the installation's and stays as it
+ * is; the user can only give it their key. The key lives in this browser
+ * (see stores/mediamanager.ts) and an empty field never erases it by mistake.
+ */
+const servizio = useMediaManager()
+const chiaveServizio = ref('')
+const chiaveSalvata = ref(false)
+function salvaChiaveServizio(): void {
+  servizio.applica({ baseUrl: '', apiKey: chiaveServizio.value })
+  chiaveServizio.value = ''
+  chiaveSalvata.value = true
+  void servizio.verifica()
+}
+function togliChiaveServizio(): void {
+  servizio.ripristina()
+  chiaveSalvata.value = false
+}
 
 // ── Endpoints ──────────────────────────────────────────────────────────────
 /**
@@ -440,18 +460,76 @@ const etichettaModo = (modo: string | null): string =>
         </div>
       </BaseCard>
 
-      <!-- ─────────── External services: coming soon ─────────── -->
+      <!-- ─────────── External services: the key for the known service ─────────── -->
       <BaseCard :title="t('settings.services.title')">
         <div class="flex flex-col gap-3">
-          <p class="text-sm">
-            {{ t('settings.services.explain') }}
+          <p class="text-sm">{{ t('settings.services.explain') }}</p>
+          <template v-if="servizio.configurato">
+            <p class="text-sm">
+              {{ t('settings.services.address') }}
+              <code>{{ servizio.baseUrl }}</code>
+            </p>
+            <form class="flex flex-col gap-3" @submit.prevent="salvaChiaveServizio">
+              <BaseField
+                v-slot="{ id, describedBy }"
+                :label="t('settings.services.code')"
+                :info="t('settings.services.codeInfo')"
+              >
+                <BaseInput
+                  :id="id"
+                  v-model="chiaveServizio"
+                  type="password"
+                  autocomplete="off"
+                  :described-by="describedBy"
+                  :placeholder="
+                    servizio.apiKey
+                      ? t('settings.services.codeSet')
+                      : t('settings.services.ifYouHave')
+                  "
+                />
+              </BaseField>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseButton type="submit" variant="primario" :disabled="!chiaveServizio.trim()">
+                  {{ t('settings.services.save') }}
+                </BaseButton>
+                <BaseButton
+                  v-if="servizio.personalizzato"
+                  variant="fantasma"
+                  @click="togliChiaveServizio"
+                >
+                  {{ t('settings.services.remove') }}
+                </BaseButton>
+                <BaseButton
+                  variant="fantasma"
+                  :loading="servizio.verificaInCorso"
+                  @click="servizio.verifica()"
+                >
+                  {{ t('settings.services.check') }}
+                </BaseButton>
+                <BaseBadge v-if="servizio.apiKey" tono="successo">
+                  {{ t('settings.services.codeSet') }}
+                </BaseBadge>
+              </div>
+            </form>
+            <BaseAlert v-for="o in servizio.ostacoli" :key="o" tono="avviso">{{ o }}</BaseAlert>
+            <BaseAlert
+              v-if="servizio.salute"
+              :tono="servizio.salute.media && servizio.salute.content ? 'successo' : 'pericolo'"
+            >
+              {{
+                servizio.salute.media && servizio.salute.content
+                  ? t('settings.services.healthy')
+                  : t('settings.services.unhealthy')
+              }}
+            </BaseAlert>
+            <p v-if="chiaveSalvata" class="text-sm" role="status">
+              {{ t('settings.services.saved') }}
+            </p>
+          </template>
+          <p v-else class="text-sm text-[var(--testo-tenue)]">
+            {{ t('settings.services.none') }}
             <BaseSoon />
           </p>
-          <fieldset disabled class="soonset">
-            <BaseField v-slot="{ id }" :label="t('settings.services.code')">
-              <BaseInput :id="id" type="password" :placeholder="t('settings.services.ifYouHave')" />
-            </BaseField>
-          </fieldset>
         </div>
       </BaseCard>
 

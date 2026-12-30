@@ -1,6 +1,7 @@
 import {
   BlossomError,
   PIATTAFORME,
+  ServerNonLeggibili,
   TIPO_AUDIO,
   TIPO_TESTO,
   leggiFeedEsterno,
@@ -503,6 +504,7 @@ export function useImportPodcast() {
   async function pubblicaScheda(): Promise<boolean> {
     if (inScheda.value) return false
     inScheda.value = true
+    serverNonLeggibili.azzera()
     try {
       return await preparaEPubblicaScheda()
     } finally {
@@ -601,6 +603,20 @@ export function useImportPodcast() {
    * copied: a full server, a paid one, a host that will not let the browser
    * read it. The caller decides what that means for the episode.
    */
+  /**
+   * The servers that let no file be read in this run: the import goes on
+   * without asking them again (see `ServerNonLeggibili`). Cleared at every
+   * start, so a key entered in the meantime gets its chance.
+   */
+  const serverNonLeggibili = new ServerNonLeggibili()
+  const hostDi = (url: string): string => {
+    try {
+      return new URL(url).host
+    } catch {
+      return url
+    }
+  }
+
   async function sistemaFile(
     url: string,
     tipo: 'audio' | 'immagine' | 'testo',
@@ -608,6 +624,15 @@ export function useImportPodcast() {
   ): Promise<{ url: string; mime?: string; size?: number; nonCopiato?: string }> {
     const originale = { url, ...(opzioni.mime ? { mime: opzioni.mime } : {}) }
     if (!opzioni.copia) return originale
+
+    // A server that already refused in this run is not asked again.
+    const giaRifiutato = serverNonLeggibili.motivo(url)
+    if (giaRifiutato) {
+      return {
+        ...originale,
+        nonCopiato: t('import.sameServer', { host: hostDi(url), why: giaRifiutato }),
+      }
+    }
 
     if (opzioni.peso) {
       const prima = await blossom.chiedi(opzioni.peso, opzioni.mime ?? 'application/octet-stream')
@@ -633,6 +658,7 @@ export function useImportPodcast() {
       )
       return { url: descrittore.url, mime, ...(descrittore.size ? { size: descrittore.size } : {}) }
     } catch (e) {
+      serverNonLeggibili.ricorda(url, e)
       const motivo =
         e instanceof BlossomError ? e.message : e instanceof Error ? e.message : String(e)
       return { ...originale, nonCopiato: motivo }
@@ -801,6 +827,7 @@ export function useImportPodcast() {
     }
     errore.value = null
     inImport.value = true
+    serverNonLeggibili.azzera()
     try {
       for (const e of importabili.value) {
         if (lotto.value.has(chiaveEpisodio(e))) await pubblicaEpisodio(e)
