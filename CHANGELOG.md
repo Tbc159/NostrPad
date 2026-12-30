@@ -31,7 +31,7 @@ infrastructure, and it says so at the foot of every page («NostrPad v0.1.0 ·
 
 ---
 
-## 2026-12-30 — Closing 0.1.0: Spotify for Creators, the show cover, the feed address
+## 2026-12-30 — Closing 0.1.0: Spotify for Creators, the show cover, the feed address, the service
 
 ### Changed
 
@@ -44,6 +44,12 @@ infrastructure, and it says so at the foot of every page («NostrPad v0.1.0 ·
   the card has none: «Prepare» writes the chosen address first, so the feed
   declares it (`atom:link`, `itunes:new-feed-url`) from its very first
   version. An address already in the card is changed only with «Save».
+
+- **No external service address in the repository.** `mediaManagerUrl` is
+  empty by default: whoever installs the app sets it when building
+  (`NUXT_PUBLIC_MEDIA_MANAGER_URL`). _Settings → External services_ no longer
+  shows it — the user only enters their key — and says when the installation
+  has no service.
 
 ### Fixed
 

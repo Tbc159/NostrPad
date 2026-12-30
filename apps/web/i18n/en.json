@@ -536,7 +536,6 @@
       "explain": "Media processing and the copy of files that browsers cannot read (CORS), such as the episodes imported from another host. The service is this installation's: here you only enter your key.",
       "code": "Authentication code",
       "ifYouHave": "if you have one",
-      "address": "Service address:",
       "codeInfo": "It stays in this browser only, in the clear: it is not an identity and signs nothing, but it opens the service. Do not share it.",
       "codeSet": "key set",
       "save": "Save the key",

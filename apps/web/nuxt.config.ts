@@ -145,16 +145,18 @@ export default defineNuxtConfig({
        * The processing service (the Audio section).
        *
        * The archive and the audio processing are domains of the same
-       * microservice. The address here is the one **working today**, because a
-       * section that opens by asking for an address is of no use to whoever
-       * does not know it. It stays replaceable from the settings.
+       * microservice. **No address here**: it belongs to whoever installs the
+       * app, who sets it when building (`NUXT_PUBLIC_MEDIA_MANAGER_URL`); the
+       * repository does not point to anyone's service, and the settings never
+       * show it — the user only enters their key. Without it the app works,
+       * and does by hand what the service would do.
        *
        * The key stays **deliberately empty**: it is a credential, and the
        * `public` values end up in the bundle served to the browser. Whoever
        * develops puts it in their own `.env`; a public build, which does not
        * have that `.env`, starts without a key and says so in the settings.
        */
-      mediaManagerUrl: 'https://mediamanager-dev.duckdns.org',
+      mediaManagerUrl: '',
       mediaManagerApiKey: '',
 
       /*

@@ -536,7 +536,6 @@
       "explain": "Elaborazione dei media e copia dei file che i browser non possono leggere (CORS), per esempio gli episodi importati da un altro host. Il servizio è quello di questa installazione: qui si inserisce solo la tua chiave.",
       "code": "Codice di autenticazione",
       "ifYouHave": "se lo possiedi",
-      "address": "Indirizzo del servizio:",
       "codeInfo": "Resta solo in questo browser, in chiaro: non è un’identità e non firma nulla, ma apre il servizio. Non condividerla.",
       "codeSet": "chiave impostata",
       "save": "Salva la chiave",

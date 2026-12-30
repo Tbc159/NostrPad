@@ -465,10 +465,6 @@ const etichettaModo = (modo: string | null): string =>
         <div class="flex flex-col gap-3">
           <p class="text-sm">{{ t('settings.services.explain') }}</p>
           <template v-if="servizio.configurato">
-            <p class="text-sm">
-              {{ t('settings.services.address') }}
-              <code>{{ servizio.baseUrl }}</code>
-            </p>
             <form class="flex flex-col gap-3" @submit.prevent="salvaChiaveServizio">
               <BaseField
                 v-slot="{ id, describedBy }"
