@@ -21,6 +21,36 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## 2026-12-30 — Imported files: one try per server, the service key, the copy to Blossom
+
+### Added
+
+- **The external service's key in the settings.** _Settings → External
+  services_ shows the installation's service address, which cannot be changed,
+  and takes the user's key: save, remove, check the service. The key stays in
+  the browser. An address saved by an older version is no longer honoured.
+- **«Copy the files of N episodes to Blossom»** in _Podcast → Episodes_, for
+  the episodes still playing from the old host after an import. Each file is
+  downloaded from its old address — directly, or through the service when
+  configured — uploaded to Blossom, and the episode is published again with
+  the same GUID and date, with a deletion request (NIP-09) for the old version.
+  It is meant to be done once; a summary names the servers that refused, and
+  points to rebuilding the feed.
+
+### Changed
+
+- **One try per server during an import.** When a server lets no file be read
+  (no answer, as with a server without CORS) and the service cannot stand in,
+  its other files are not tried again in that run: they keep their original
+  address at once, with a note naming the server. An HTTP error or a wrong type
+  is about one file and does not stop the others. `scaricaFile` throws
+  `ErroreScaricamento` with `delServer`; `ServerNonLeggibili` keeps the hosts
+  given up on.
+- A downloaded file of the wrong type or with an HTTP error no longer blames
+  CORS in its message.
+
+---
+
 ## 2026-12-29 — The same footer on every page
 
 ### Changed

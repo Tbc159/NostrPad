@@ -19,9 +19,10 @@ import { defineStore } from 'pinia'
  * the same microservice: the audio used to live elsewhere and had a
  * configuration of its own, not any more.
  *
- * The address and the key come from the environment (`.env`), already set to
- * what works, and stay replaceable by the user. The replacement lives in their
- * browser, not in the repository.
+ * The address comes from the environment (`.env`) and is the installation's:
+ * the user does not change it. The key comes from the environment too, and the
+ * user can enter their own in the settings; it lives in their browser, not in
+ * the repository.
  *
  * **The key is kept in the clear.** It is not an identity and signs nothing:
  * it opens a processing service. It remains a credential, though, and the
@@ -65,7 +66,8 @@ export const useMediaManager = defineStore('mediamanager', () => {
       if (!grezzo) return
       const dati = JSON.parse(grezzo) as Persistito
       const letto: Persistito = {}
-      if (dati.baseUrl) letto.baseUrl = dati.baseUrl
+      // Only the key: the address is the installation's, and an address saved
+      // by an older version is not honoured any more.
       if (dati.apiKey) letto.apiKey = dati.apiKey
       override.value = letto
     } catch {

@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import {
+  ServerNonLeggibili,
+  TIPO_AUDIO,
   cancellaVersioniPrecedenti,
   dataNelFeed,
   fileSuBlossom,
   podcastEpisodeDefinition,
+  scaricaFile,
+  scaricaImmagine,
   sostituisciFileEpisodio,
   ultimaVersionePerGuid,
+  type FileSostitutivi,
   type NostrEvent,
 } from '@nmc/nostr-core'
+
+import { useMediaManager } from '~/stores/mediamanager'
 
 /**
  * The episodes on this key, and where their files live.
@@ -25,6 +32,7 @@ const identita = useIdentity()
 const blossom = useBlossom()
 const invio = usePublish()
 const propri = useEventiPropri([54], { limite: 500 })
+const servizio = useMediaManager()
 
 interface Riga {
   evento: NostrEvent
@@ -32,6 +40,8 @@ interface Riga {
   data: number
   durata?: number
   audio?: string
+  audioMime?: string
+  audioPeso?: number
   immagine?: string
   /** The hosts that are not Blossom, for the label «still depends on …». */
   altrove: string[]
@@ -53,6 +63,8 @@ const righe = computed<Riga[]>(() =>
       try {
         const p = podcastEpisodeDefinition.parse(evento)
         const audio = p.audio[0]?.url
+        const audioMime = p.audio[0]?.mime
+        const audioPeso = p.audio[0]?.size
         const file = [audio, p.image].filter((u): u is string => !!u)
         return [
           {
@@ -61,6 +73,8 @@ const righe = computed<Riga[]>(() =>
             data: dataNelFeed(evento),
             ...(p.duration ? { durata: p.duration } : {}),
             ...(audio ? { audio } : {}),
+            ...(audioMime ? { audioMime } : {}),
+            ...(audioPeso ? { audioPeso } : {}),
             ...(p.image ? { immagine: p.image } : {}),
             altrove: [...new Set(file.filter((u) => !suBlossom(u)).map(host))],
           },
@@ -158,6 +172,151 @@ async function sostituisci(riga: Riga, tipo: 'audio' | 'immagine', evento: Event
     inCorso.value = null
   }
 }
+
+/** Publishes the new version of an episode, then asks for the old one to go. */
+async function ripubblica(
+  riga: Riga,
+  nuovi: FileSostitutivi,
+): Promise<{ firmato: NostrEvent; avviso: string | null }> {
+  const template = sostituisciFileEpisodio(riga.evento, nuovi, Math.floor(Date.now() / 1000))
+  const firmato = await identita.firma(template)
+  if (!(await invio.pubblica(firmato))) {
+    throw new Error(invio.errore.value ?? t('episodes.noRelay'))
+  }
+  propri.anteponi(firmato)
+  const cancellazione = cancellaVersioniPrecedenti(
+    firmato,
+    propri.eventi.value,
+    Math.floor(Date.now() / 1000),
+  )
+  // The episode is already right for the feed: a deletion request that does
+  // not go out is said, not counted as a failure.
+  let avviso: string | null = null
+  if (cancellazione) {
+    try {
+      const richiesta = await identita.firma(cancellazione)
+      if (!(await invio.pubblica(richiesta))) {
+        throw new Error(invio.errore.value ?? t('episodes.noRelay'))
+      }
+    } catch (e) {
+      avviso = t('episodes.deletionFailed', { why: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  return { firmato, avviso }
+}
+
+/*
+ * ── Copying to Blossom every file still on the old host ──
+ *
+ * Done once, after an import that could not copy the files (a server without
+ * CORS, a service not configured yet): each file is downloaded from its old
+ * address — directly or through the service — uploaded to Blossom, and the
+ * episode is published again with the same GUID and date, like «Replace».
+ * The new episodes are born on Blossom, so this is not meant to be run again.
+ * A server that lets no file be read is given up on at the first one: its
+ * other files are not tried, and the summary says which servers.
+ */
+const daCopiare = computed(() => righe.value.filter((r) => r.altrove.length > 0))
+const copiaInCorso = ref(false)
+const fase = ref<string | null>(null)
+const riepilogo = ref<{ copiati: number; falliti: number; server: string[] } | null>(null)
+
+async function copiaTuttiSuBlossom(): Promise<void> {
+  if (!identita.puoFirmare) {
+    riepilogo.value = null
+    fase.value = identita.motivoNonFirmabile ?? t('episodes.needSigner')
+    return
+  }
+  if (blossom.motivoNonCaricabile.value) {
+    fase.value = blossom.motivoNonCaricabile.value
+    return
+  }
+  copiaInCorso.value = true
+  riepilogo.value = null
+  const memoria = new ServerNonLeggibili()
+  const opzioniDownload = { mediaManager: servizio.client }
+  let copiati = 0
+  let falliti = 0
+
+  // A snapshot: every republished episode changes `righe`.
+  for (const riga of [...daCopiare.value]) {
+    const id = riga.evento.id
+    const scrivi = (tono: 'info' | 'successo' | 'pericolo', testo: string) => {
+      stato.value = { ...stato.value, [id]: { tono, testo } }
+    }
+    const nuovi: FileSostitutivi = {}
+    const problemi: string[] = []
+
+    const copia = async (url: string, tipo: 'audio' | 'immagine'): Promise<string | null> => {
+      const giaRifiutato = memoria.motivo(url)
+      if (giaRifiutato) {
+        problemi.push(t('import.sameServer', { host: host(url), why: giaRifiutato }))
+        return null
+      }
+      try {
+        fase.value = t('episodes.copying', { title: riga.titolo })
+        const { blob } =
+          tipo === 'audio'
+            ? await scaricaFile(url, TIPO_AUDIO, opzioniDownload)
+            : await scaricaImmagine(url, opzioniDownload)
+        const mime =
+          (tipo === 'audio' ? riga.audioMime : undefined) ||
+          blob.type ||
+          (tipo === 'audio' ? 'audio/mpeg' : 'image/jpeg')
+        const nome = decodeURIComponent(new URL(url).pathname.split('/').pop() || tipo)
+        const prima = await blossom.chiedi(blob.size, mime)
+        if (prima.esito === 'rifiutato') throw new Error(prima.motivo)
+        const { descrittore } = await blossom.carica(blob, { mime, nome })
+        if (tipo === 'audio') {
+          nuovi.audio = {
+            url: descrittore.url,
+            mime,
+            ...((descrittore.size ?? riga.audioPeso)
+              ? { size: descrittore.size ?? riga.audioPeso }
+              : {}),
+          }
+        }
+        return descrittore.url
+      } catch (e) {
+        memoria.ricorda(url, e)
+        problemi.push(e instanceof Error ? e.message : String(e))
+        return null
+      }
+    }
+
+    if (riga.audio && !suBlossom(riga.audio)) await copia(riga.audio, 'audio')
+    if (riga.immagine && !suBlossom(riga.immagine)) {
+      const url = await copia(riga.immagine, 'immagine')
+      if (url) nuovi.immagine = url
+    }
+
+    if (!nuovi.audio && nuovi.immagine === undefined) {
+      falliti += 1
+      scrivi('pericolo', problemi.join(' · '))
+      continue
+    }
+    try {
+      fase.value = t('episodes.signing', { title: riga.titolo })
+      const { firmato, avviso } = await ripubblica(riga, nuovi)
+      copiati += 1
+      const note = [...problemi, ...(avviso ? [avviso] : [])]
+      stato.value = {
+        ...stato.value,
+        [firmato.id]: {
+          tono: note.length ? 'info' : 'successo',
+          testo: [t('episodes.copied'), ...note].join(' · '),
+        },
+      }
+    } catch (e) {
+      falliti += 1
+      scrivi('pericolo', [...problemi, e instanceof Error ? e.message : String(e)].join(' · '))
+    }
+  }
+
+  riepilogo.value = { copiati, falliti, server: memoria.host }
+  fase.value = null
+  copiaInCorso.value = false
+}
 </script>
 
 <template>
@@ -173,6 +332,39 @@ async function sostituisci(riga: Riga, tipo: 'audio' | 'immagine', evento: Event
         {{ t('episodes.count', { n: righe.length }) }}
         <BaseInfoTip :text="t('episodes.replaceInfo')" />
       </p>
+      <BaseCard v-if="daCopiare.length || riepilogo">
+        <div class="flex flex-col gap-3">
+          <template v-if="daCopiare.length">
+            <p class="text-sm">{{ t('episodes.copyAllInfo', { n: daCopiare.length }) }}</p>
+            <p v-if="!servizio.client" class="text-sm text-[var(--testo-tenue)]">
+              {{ t('episodes.copyNoService') }}
+            </p>
+            <div>
+              <BaseButton
+                variant="primario"
+                :loading="copiaInCorso"
+                :disabled="copiaInCorso || !!inCorso || !identita.puoFirmare"
+                @click="copiaTuttiSuBlossom"
+              >
+                {{ t('episodes.copyAll', { n: daCopiare.length }) }}
+              </BaseButton>
+            </div>
+          </template>
+          <p v-if="fase" class="text-sm" aria-live="polite">{{ fase }}</p>
+          <BaseAlert v-if="riepilogo" :tono="riepilogo.falliti ? 'avviso' : 'successo'">
+            {{ t('episodes.copySummary', { ok: riepilogo.copiati, ko: riepilogo.falliti }) }}
+            <template v-if="riepilogo.server.length">
+              {{ t('episodes.copyServers', { list: riepilogo.server.join(', ') }) }}
+            </template>
+            <template v-if="riepilogo.copiati">
+              {{ t('episodes.copyThenFeed') }}
+              <NuxtLink to="/podcast/feed" class="text-[var(--link)] underline">
+                {{ t('podcast.tabs.feed') }}
+              </NuxtLink>
+            </template>
+          </BaseAlert>
+        </div>
+      </BaseCard>
       <ul class="flex flex-col gap-3">
         <li v-for="r in righe" :key="r.evento.id" class="item">
           <span class="bub"><AppIcon name="mic" /></span>
@@ -196,7 +388,10 @@ async function sostituisci(riga: Riga, tipo: 'audio' | 'immagine', evento: Event
           </div>
           <div class="flex flex-col items-end gap-2">
             <BaseBadge v-if="!r.altrove.length" tono="successo">Blossom</BaseBadge>
-            <label class="filebtn" :class="inCorso && 'pointer-events-none opacity-60'">
+            <label
+              class="filebtn"
+              :class="(inCorso || copiaInCorso) && 'pointer-events-none opacity-60'"
+            >
               {{ t('episodes.replaceAudio') }}
               <input
                 type="file"
@@ -206,7 +401,10 @@ async function sostituisci(riga: Riga, tipo: 'audio' | 'immagine', evento: Event
                 @change="sostituisci(r, 'audio', $event)"
               />
             </label>
-            <label class="filebtn" :class="inCorso && 'pointer-events-none opacity-60'">
+            <label
+              class="filebtn"
+              :class="(inCorso || copiaInCorso) && 'pointer-events-none opacity-60'"
+            >
               {{ r.immagine ? t('episodes.replaceImage') : t('episodes.addImage') }}
               <input
                 type="file"

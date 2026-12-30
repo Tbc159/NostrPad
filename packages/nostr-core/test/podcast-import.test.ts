@@ -379,7 +379,7 @@ describe('copying files from the old host', () => {
         fetch: async () =>
           new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }),
       }),
-    ).rejects.toThrow(/non è un file audio \(text\/html\).*leggerlo/)
+    ).rejects.toThrow(/^non è un file audio \(text\/html\)$/)
   })
 
   it('asks the Blossom server before uploading, and reads its answer', async () => {
