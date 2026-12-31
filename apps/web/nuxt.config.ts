@@ -180,9 +180,12 @@ export default defineNuxtConfig({
        * before handing it out. The relay is the gateway's own: the manifest is
        * sent there too, so the gateway finds it without searching the outbox.
        * Empty relay = only the write relays.
+       *
+       * The defaults are NostrPad's own, which serve only the keys admitted
+       * there; an open gateway such as nsite.run serves any key.
        */
-      nsiteGateway: 'https://nsite.run',
-      nsiteRelay: 'wss://nsite.run',
+      nsiteGateway: 'https://nostrpad.app',
+      nsiteRelay: 'wss://relay.nostrpad.app',
 
       /*
        * Where a remote signer (NIP-46: Amber, a bunker) answers the QR code.

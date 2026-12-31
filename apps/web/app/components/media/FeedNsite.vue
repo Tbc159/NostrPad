@@ -98,8 +98,8 @@ const nginx = computed(
     # listen 443 ssl; plus your certificate lines
 
     location = /feed.xml {
-        proxy_pass https://${host.value ?? '<npub>.nsite.run'}${path.value};
-        proxy_set_header Host ${host.value ?? '<npub>.nsite.run'};
+        proxy_pass https://${host.value ?? '<npub>.<gateway>'}${path.value};
+        proxy_set_header Host ${host.value ?? '<npub>.<gateway>'};
         proxy_ssl_server_name on;
     }
 }`,
@@ -107,7 +107,7 @@ const nginx = computed(
 const caddy = computed(
   () => `${ownHost.value} {
     rewrite /feed.xml ${path.value}
-    reverse_proxy https://${host.value ?? '<npub>.nsite.run'} {
+    reverse_proxy https://${host.value ?? '<npub>.<gateway>'} {
         header_up Host {upstream_hostport}
     }
 }`,

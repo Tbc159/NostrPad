@@ -41,11 +41,16 @@ jobs:
           NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
           # The canonical links need it: without it, they would stay localhost.
           NUXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          # The external service, if this deployment has one: a repository variable
-          # (Settings → Secrets and variables → Actions → Variables), so its
-          # address stays out of the repository. Unset → empty → no service.
+          # From the repository's variables (Settings → Secrets and variables →
+          # Actions → Variables), all optional: see README.md.
           NUXT_PUBLIC_MEDIA_MANAGER_URL: ${{ vars.MEDIA_MANAGER_URL }}
-        run: pnpm build:pages
+          NUXT_PUBLIC_NSITE_GATEWAY: ${{ vars.NSITE_GATEWAY }}
+          NUXT_PUBLIC_NSITE_RELAY: ${{ vars.NSITE_RELAY }}
+        run: |
+          # An unset variable arrives here empty, and empty would replace the default.
+          [ -n "$NUXT_PUBLIC_NSITE_GATEWAY" ] || unset NUXT_PUBLIC_NSITE_GATEWAY
+          [ -n "$NUXT_PUBLIC_NSITE_RELAY" ] || unset NUXT_PUBLIC_NSITE_RELAY
+          pnpm build:pages
 
       - uses: actions/upload-pages-artifact@v3
         with:

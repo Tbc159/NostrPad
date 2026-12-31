@@ -31,12 +31,23 @@ every page («NostrPad v0.1.0 · <commit>»).
 
 ---
 
-## 2026-12-31 — Files verified on their way to Blossom
+## 2026-12-31 — Files verified on their way to Blossom, nostrpad.app as the gateway
+
+### Changed
+
+- **The default nsite gateway is nostrpad.app**, with its relay
+  `wss://relay.nostrpad.app`, instead of nsite.run. It serves only the keys
+  admitted there: an installation for other keys sets
+  `NUXT_PUBLIC_NSITE_GATEWAY` and `NUXT_PUBLIC_NSITE_RELAY`. A feed address
+  already saved in a podcast's card does not change.
 
 ### Added
 
 - **The GitHub Pages build can have an external service**: its address comes
   from the repository variable `MEDIA_MANAGER_URL`. Without it, nothing changes.
+- **The GitHub Pages build takes the nsite gateway and its relay from the
+  repository variables** `NSITE_GATEWAY` and `NSITE_RELAY`, like the service's
+  address.
 - **A file downloaded through the service is verified before it goes to
   Blossom**: its SHA-256 is computed again in the browser and compared with
   the one the service declares (`sha256`, NostrPad API 0.1.0). A different

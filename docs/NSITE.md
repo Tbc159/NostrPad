@@ -26,7 +26,7 @@ two options offered to the creator:
 
 | Option        | URL given to apps                      | Cost                                    | Tied to               |
 | ------------- | -------------------------------------- | --------------------------------------- | --------------------- |
-| A. gateway    | `https://<npub>.nsite.run/feed.xml`    | none                                    | that gateway's domain |
+| A. gateway    | `https://<npub>.nostrpad.app/feed.xml` | none                                    | that gateway's domain |
 | B. own domain | `https://podcast.example.com/feed.xml` | a reverse proxy on the creator's server | the creator's domain  |
 
 With B the gateway becomes replaceable without telling any app: the proxy can
@@ -34,6 +34,12 @@ point at another gateway serving the same manifest. The choice has to be made
 **before** the feed is submitted anywhere.
 
 ## What the client does
+
+The gateway and its relay are chosen when the app is built
+(`NUXT_PUBLIC_NSITE_GATEWAY`, `NUXT_PUBLIC_NSITE_RELAY`). The defaults are
+`https://nostrpad.app` and `wss://relay.nostrpad.app`, which serve only the keys
+admitted there: an installation for other keys sets an open gateway, such as
+nsite.run, or its own.
 
 Podcast → Feed (`MediaFeedNsite`, with `useNsiteFeed`):
 
