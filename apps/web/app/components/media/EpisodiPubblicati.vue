@@ -246,6 +246,8 @@ async function copiaTuttiSuBlossom(): Promise<void> {
     }
     const nuovi: FileSostitutivi = {}
     const problemi: string[] = []
+    // About files that were copied: said even when everything went well.
+    const avvisi: string[] = []
 
     const copia = async (url: string, tipo: 'audio' | 'immagine'): Promise<string | null> => {
       const giaRifiutato = memoria.motivo(url)
@@ -255,10 +257,11 @@ async function copiaTuttiSuBlossom(): Promise<void> {
       }
       try {
         fase.value = t('episodes.copying', { title: riga.titolo })
-        const { blob } =
+        const scaricato =
           tipo === 'audio'
             ? await scaricaFile(url, TIPO_AUDIO, opzioniDownload)
             : await scaricaImmagine(url, opzioniDownload)
+        const { blob } = scaricato
         const mime =
           (tipo === 'audio' ? riga.audioMime : undefined) ||
           blob.type ||
@@ -267,6 +270,9 @@ async function copiaTuttiSuBlossom(): Promise<void> {
         const prima = await blossom.chiedi(blob.size, mime)
         if (prima.esito === 'rifiutato') throw new Error(prima.motivo)
         const { descrittore } = await blossom.carica(blob, { mime, nome })
+        avvisi.push(
+          ...avvisiIntegrita(scaricato, nome, tipo === 'audio' ? riga.audioPeso : undefined, t),
+        )
         if (tipo === 'audio') {
           nuovi.audio = {
             url: descrittore.url,
@@ -299,7 +305,7 @@ async function copiaTuttiSuBlossom(): Promise<void> {
       fase.value = t('episodes.signing', { title: riga.titolo })
       const { firmato, avviso } = await ripubblica(riga, nuovi)
       copiati += 1
-      const note = [...problemi, ...(avviso ? [avviso] : [])]
+      const note = [...problemi, ...avvisi, ...(avviso ? [avviso] : [])]
       stato.value = {
         ...stato.value,
         [firmato.id]: {

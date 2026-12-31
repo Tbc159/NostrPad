@@ -29,6 +29,11 @@ export interface ImmagineScaricata {
   blob: Blob
   /** Where the bytes came from: to say it, not to decide anything. */
   via: 'diretta' | 'servizio'
+  /**
+   * True when the service could not rule out a file cut short: the origin
+   * server did not declare its length. The file is usable, and worth a check.
+   */
+  lunghezzaNonVerificata?: true
 }
 
 export type FileScaricato = ImmagineScaricata
@@ -101,6 +106,24 @@ export class ErroreScaricamento extends Error {
   }
 }
 
+/** The bytes received are not the ones the service downloaded. */
+class FileAlterato extends Error {}
+
+/** Below this, a declared size is a placeholder (0, 1…), not a measure. */
+const PESO_CREDIBILE = 10_000
+
+/**
+ * Whether a file's size is far from the one its feed declares.
+ *
+ * An enclosure's `length` is often approximate, and a host that inserts ads
+ * serves a different size every time: only a difference above 10% is worth
+ * mentioning, and never a reason to refuse the file.
+ */
+export function pesoLontano(ricevuti: number, dichiarati: number | undefined): boolean {
+  if (!dichiarati || dichiarati < PESO_CREDIBILE) return false
+  return Math.abs(ricevuti - dichiarati) > dichiarati * 0.1
+}
+
 function accettato(tipo: string, atteso: TipoAtteso): boolean {
   const base = tipo.toLowerCase().split(';')[0]?.trim() ?? ''
   return atteso.tipi.some((t) => (t.endsWith('/') ? base.startsWith(t) : base === t))
@@ -159,12 +182,22 @@ export async function scaricaFile(
     const blob = await opzioni.mediaManager.scaricaContenuto(
       voce.content_url ?? `/media/${voce.id}/content`,
     )
-    return { blob, via: 'servizio' }
+    // The service says what it downloaded: anything else was damaged on the
+    // way here, and must not reach Blossom. The media-manager sends no hash.
+    if (voce.sha256 && (await sha256Hex(await blob.arrayBuffer())) !== voce.sha256) {
+      throw new FileAlterato('il file ricevuto è diverso da quello scaricato dal servizio: riprova')
+    }
+    return {
+      blob,
+      via: 'servizio',
+      ...(voce.length_verified === false ? { lunghezzaNonVerificata: true as const } : {}),
+    }
   } catch (e) {
     const secondo = e instanceof Error ? e.message : String(e)
     throw new ErroreScaricamento(
       `${primoErrore}: il server non permette di ${leggi} da un’altra pagina, e nemmeno il servizio è riuscito a scaricar${atteso.pronome} (${secondo}).`,
-      senzaRisposta,
+      // One damaged file says nothing about the other files of its server.
+      senzaRisposta && !(e instanceof FileAlterato),
     )
   }
 }

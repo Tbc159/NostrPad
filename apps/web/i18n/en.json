@@ -1301,6 +1301,8 @@
       "html-descrizioni": "{n} episodes have HTML descriptions: they become plain text (YouTube refuses HTML) and the notes become Markdown."
     },
     "sameServer": "Not tried: {host} did not let an earlier file of this import be downloaded ({why}).",
+    "lengthUnknown": "{name}: the origin server did not declare the file's length, so it may be incomplete. Play or open it through to the end.",
+    "sizeDiffers": "{name}: copied {got}, but the old feed declares {declared}. Often it is the feed that is imprecise: check that the file is whole.",
     "keptOriginalCover": "The show's cover {name} stays at its original address ({why}): replace it from Show, uploading the image, when you have the file."
   },
   "platforms": {

@@ -1301,6 +1301,8 @@
       "html-descrizioni": "{n} episodi hanno descrizioni in HTML: diventano testo semplice (YouTube rifiuta l’HTML) e le note passano in Markdown."
     },
     "sameServer": "Non tentato: {host} non ha lasciato scaricare un file precedente di questo import ({why}).",
+    "lengthUnknown": "{name}: il server di origine non ha dichiarato la lunghezza del file, quindi non si può escludere che sia incompleto. Ascoltalo o aprilo fino in fondo.",
+    "sizeDiffers": "{name}: copiati {got}, ma il vecchio feed ne dichiara {declared}. Spesso è il feed a essere impreciso: controlla che il file sia intero.",
     "keptOriginalCover": "La copertina dello show {name} resta all’indirizzo originale ({why}): sostituiscila da Show, caricando l’immagine, quando hai il file."
   },
   "platforms": {

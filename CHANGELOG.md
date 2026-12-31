@@ -22,6 +22,25 @@ Two things are worth knowing when reading what follows:
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **A file downloaded through the service is verified before it goes to
+  Blossom**: its SHA-256 is computed again in the browser and compared with
+  the one the service declares (`sha256`, NostrPad API 0.1.1). A different
+  file is not uploaded, and does not make the import give up on its server.
+  A service that declares no hash works as before.
+- **Two notes on files that may not be whole**, in the import and in «Copy
+  the files to Blossom»: the old host declared no length
+  (`length_verified: false`), or the size is more than 10% away from the one
+  the old feed declares. The file is copied anyway.
+
+### Fixed
+
+- **A service that answers 502 with a reason is no longer said to be off**:
+  the reason (the old host answered 404, cut the download short…) is shown.
+
 ## [0.1.0] — 2026-12-30
 
 The first tagged version: everything below this heading, down to the start

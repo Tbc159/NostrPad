@@ -116,6 +116,9 @@ describe('the errors the browser makes incomprehensible', () => {
     expect(spiegaStato(401)).toMatch(/Chiave API/)
     expect(spiegaStato(409)).toMatch(/già presente/)
     expect(spiegaStato(503)).toMatch(/non risponde/)
+    // With a detail the service is up, and its reason must reach the user.
+    expect(spiegaStato(502, 'il server remoto ha risposto 404')).toContain('ha risposto 404')
+    expect(spiegaStato(502, 'x')).not.toMatch(/spento/)
   })
 
   it('carries the HTTP status in the error, for whoever has to tell them apart', async () => {

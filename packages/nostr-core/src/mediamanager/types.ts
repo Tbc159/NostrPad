@@ -24,6 +24,13 @@ export interface MediaItem {
   media_type: string
   status?: 'ready' | 'processing' | 'error'
   size_bytes?: number | null
+  /** SHA-256 of the bytes, hexadecimal: from the services that compute it. */
+  sha256?: string
+  /**
+   * Whether the origin server declared where the file ends. With `false` a
+   * file cut short cannot be told from a whole one. Absent: not known.
+   */
+  length_verified?: boolean
   duration_s?: number | null
   created_at_s?: number
   content_url?: string

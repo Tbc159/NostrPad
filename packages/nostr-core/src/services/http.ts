@@ -57,6 +57,9 @@ export function spiegaStato(stato: number, dettaglio?: string): string {
     case 502:
     case 503:
     case 504:
+      // A detail comes from the service itself, which is therefore up: it could
+      // not get what it was asked for. Without one, it is the proxy speaking.
+      if (dettaglio) return `Il servizio non è riuscito a completare la richiesta${coda}.`
       return 'Il servizio non risponde: potrebbe essere spento o in aggiornamento.'
     default:
       return stato >= 500

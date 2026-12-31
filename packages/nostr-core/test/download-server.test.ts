@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { sha256Hex } from '../src/utils/hash.js'
 import {
   ErroreScaricamento,
   ServerNonLeggibili,
   TIPO_AUDIO,
+  pesoLontano,
   scaricaFile,
 } from '../src/media/download.js'
 
@@ -109,5 +111,56 @@ describe('the servers given up on during a run', () => {
     const m = new ServerNonLeggibili()
     m.ricorda('non un url', delServer)
     expect(m.motivo('non un url')).toBeNull()
+  })
+})
+
+describe('a file that comes through the service', () => {
+  const servizio = (voce: { sha256?: string; length_verified?: boolean }) => ({
+    async caricaMediaDaUrl(_url: string, title: string) {
+      return { id: 1, title, filename: '1.mp3', media_type: 'audio/mpeg', ...voce }
+    },
+    async scaricaContenuto(): Promise<Blob> {
+      return MP3
+    },
+  })
+  const scarica = (voce: { sha256?: string; length_verified?: boolean }) =>
+    scaricaFile('https://cdn.esempio/1.mp3', TIPO_AUDIO, {
+      fetch: senzaCors,
+      mediaManager: servizio(voce),
+    })
+
+  it('is accepted when its hash is the declared one', async () => {
+    const sha256 = await sha256Hex(await MP3.arrayBuffer())
+    const r = await scarica({ sha256, length_verified: true })
+    expect(r).toEqual({ blob: MP3, via: 'servizio' })
+  })
+
+  it('is refused when its hash differs, without blaming the server', async () => {
+    const e = await errore(scarica({ sha256: '0'.repeat(64), length_verified: true }))
+    expect(e.message).toContain('diverso da quello scaricato dal servizio')
+    expect(e.delServer).toBe(false)
+  })
+
+  it('is accepted from a service that declares no hash', async () => {
+    expect(await scarica({})).toEqual({ blob: MP3, via: 'servizio' })
+  })
+
+  it('is marked when the origin declared no length', async () => {
+    expect((await scarica({ length_verified: false })).lunghezzaNonVerificata).toBe(true)
+  })
+})
+
+describe('a size far from the declared one', () => {
+  it('is reported above 10%, either way', () => {
+    expect(pesoLontano(890_000, 1_000_000)).toBe(true)
+    expect(pesoLontano(1_110_000, 1_000_000)).toBe(true)
+    expect(pesoLontano(900_000, 1_000_000)).toBe(false)
+    expect(pesoLontano(1_100_000, 1_000_000)).toBe(false)
+  })
+
+  it('is not judged without a credible declaration', () => {
+    expect(pesoLontano(5_000_000, undefined)).toBe(false)
+    expect(pesoLontano(5_000_000, 0)).toBe(false)
+    expect(pesoLontano(5_000_000, 1)).toBe(false)
   })
 })
