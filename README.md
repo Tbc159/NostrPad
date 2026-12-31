@@ -162,21 +162,22 @@ repository's name, so a fork or a renamed copy needs no change.
 
 To turn it on in a new repository: **Settings → Pages → Build and deployment →
 Source: GitHub Actions**, then push to `main`. The build uses the defaults in
-`apps/web/nuxt.config.ts` (public relays, nostrpad.app as the NIP-5A gateway);
+`apps/web/nuxt.config.ts` (public relays, nsite.run as the NIP-5A gateway);
 `.env` is not read there. These repository variables
 (**Settings → Secrets and variables → Actions → Variables**) change it, all
 optional:
 
-| Variable            | What                                                      | Unset                      |
-| ------------------- | --------------------------------------------------------- | -------------------------- |
-| `NSITE_GATEWAY`     | the gateway that serves the podcast feeds                 | `https://nostrpad.app`     |
-| `NSITE_RELAY`       | that gateway's relay                                      | `wss://relay.nostrpad.app` |
-| `MEDIA_MANAGER_URL` | the external service; allow the site's origin in its CORS | no service                 |
+| Variable            | What                                                      | Unset               |
+| ------------------- | --------------------------------------------------------- | ------------------- |
+| `NSITE_GATEWAY`     | the gateway that serves the podcast feeds                 | `https://nsite.run` |
+| `NSITE_RELAY`       | that gateway's relay                                      | `wss://nsite.run`   |
+| `MEDIA_MANAGER_URL` | the external service; allow the site's origin in its CORS | no service          |
 
-nostrpad.app serves only the keys admitted there: a deployment for other keys
-sets its own gateway or an open one, such as `https://nsite.run` with
-`wss://nsite.run`. The values end up in the published page; the service's key
-never does.
+A variable that is set always wins over the default. The build ends by reading
+the page it made: it lists the addresses in it, with where each comes from, and
+fails if one is not the one asked for. A gateway of your own usually serves only
+the keys admitted there. The values end up in the published page; the service's
+key never does.
 
 ```bash
 NUXT_APP_BASE_URL=/YourRepoName/ pnpm build:pages

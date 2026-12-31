@@ -416,7 +416,7 @@ every device:
 
 | Way                      | Address                                                                | Whose name    |
 | ------------------------ | ---------------------------------------------------------------------- | ------------- |
-| **The nsite gateway**    | `https://<npub>.nostrpad.app/feed.xml`                                 | the gateway's |
+| **The nsite gateway**    | `https://<npub>.nsite.run/feed.xml`                                    | the gateway's |
 | **A domain of your own** | `https://podcast.example.com/feed.xml`, a reverse proxy to the gateway | yours         |
 
 **Never an HTTP redirect in front of the gateway**: the apps follow a 301 and
