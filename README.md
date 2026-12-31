@@ -163,7 +163,10 @@ repository's name, so a fork or a renamed copy needs no change.
 To turn it on in a new repository: **Settings → Pages → Build and deployment →
 Source: GitHub Actions**, then push to `main`. The build uses the defaults in
 `apps/web/nuxt.config.ts` (public relays, nsite.run as the NIP-5A gateway);
-`.env` is not read there.
+`.env` is not read there. If the deployment has an external service, set its
+address in the repository variable `MEDIA_MANAGER_URL` (**Settings → Secrets and
+variables → Actions → Variables**) and allow the site's origin in the service's
+CORS. The address ends up in the published page; the key never does.
 
 ```bash
 NUXT_APP_BASE_URL=/YourRepoName/ pnpm build:pages

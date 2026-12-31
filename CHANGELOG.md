@@ -35,6 +35,8 @@ every page («NostrPad v0.1.0 · <commit>»).
 
 ### Added
 
+- **The GitHub Pages build can have an external service**: its address comes
+  from the repository variable `MEDIA_MANAGER_URL`. Without it, nothing changes.
 - **A file downloaded through the service is verified before it goes to
   Blossom**: its SHA-256 is computed again in the browser and compared with
   the one the service declares (`sha256`, NostrPad API 0.1.0). A different
