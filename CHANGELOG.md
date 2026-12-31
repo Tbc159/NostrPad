@@ -40,6 +40,9 @@ Two things are worth knowing when reading what follows:
 
 - **A service that answers 502 with a reason is no longer said to be off**:
   the reason (the old host answered 404, cut the download short…) is shown.
+- **«Check» in Settings → External services asks only for the file downloads**
+  (`media`), the one thing the app uses there: a service without image
+  composition was reported as not answering.
 
 ## [0.1.0] — 2026-12-30
 

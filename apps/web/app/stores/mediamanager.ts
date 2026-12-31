@@ -50,7 +50,7 @@ export const useMediaManager = defineStore('mediamanager', () => {
   const apiKey = computed(() => override.value.apiKey ?? predefiniti.value.apiKey)
 
   /** The health per domain: `null` until it has been checked. */
-  const salute = ref<{ media: boolean; content: boolean; audio: boolean } | null>(null)
+  const salute = ref<{ media: boolean; audio: boolean } | null>(null)
   const verificaInCorso = ref(false)
 
   const configurato = computed(() => normalizzaBaseUrl(baseUrl.value) !== '')
@@ -147,12 +147,8 @@ export const useMediaManager = defineStore('mediamanager', () => {
     }
     verificaInCorso.value = true
     try {
-      const [media, content, audioOk] = await Promise.all([
-        c.salute('media'),
-        c.salute('content'),
-        c.salute('audio'),
-      ])
-      salute.value = { media, content, audio: audioOk }
+      const [media, audioOk] = await Promise.all([c.salute('media'), c.salute('audio')])
+      salute.value = { media, audio: audioOk }
     } finally {
       verificaInCorso.value = false
     }
