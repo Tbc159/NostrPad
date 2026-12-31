@@ -160,6 +160,11 @@ Pages workflow is included and publishes `main` automatically, at
 `https://<owner>.github.io/<repository>/`: the base URL is taken from the
 repository's name, so a fork or a renamed copy needs no change.
 
+For NostrPad itself that copy is the **test environment**: what is merged into
+`main` can be tried there right away. The production site is an nsite, built from
+a chosen commit of `main` and published by hand; the commit at the foot of every
+page tells which one is running.
+
 To turn it on in a new repository: **Settings → Pages → Build and deployment →
 Source: GitHub Actions**, then push to `main`. The build uses the defaults in
 `apps/web/nuxt.config.ts` (public relays, nsite.run as the NIP-5A gateway);

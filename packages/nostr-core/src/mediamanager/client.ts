@@ -46,6 +46,13 @@ export class ErroreMediaManager extends ErroreServizio {
   }
 }
 
+/**
+ * How long the service may take to download a URL: it answers only when it has
+ * the whole file, and gives up by itself after ten minutes. The shared default
+ * of two minutes would cut a long episode on a slow host.
+ */
+const TEMPO_DOWNLOAD_MS = 600_000
+
 /** The version of the API this client speaks. */
 export const VERSIONE_API = 'v0'
 
@@ -53,6 +60,14 @@ export interface ClientMediaManager {
   readonly radice: string
   /** The health check of a public domain. */
   salute(dominio: 'media' | 'content' | 'audio'): Promise<boolean>
+  /**
+   * Whether the service accepts the key; `null` when it cannot be told.
+   *
+   * The health check is public and says nothing about it. This asks for the
+   * bytes of a medium that does not exist: the key is looked at first, so a 401
+   * is about the key and a 404 means it was accepted. Nothing is downloaded.
+   */
+  chiaveAccettata(): Promise<boolean | null>
   /** Without `tipo` it lists the whole archive: the filter is optional. */
   elencoMedia(
     tipo?: string,
@@ -99,8 +114,12 @@ export function creaClientMediaManager(opzioni: OpzioniClientMediaManager): Clie
   // failure that in the browser is nearly always CORS or mixed content — lives
   // in `services/http.ts`, shared with the audio client. Here only the version
   // prefix is added, and the error is relabelled with the service's name.
-  const chiama = (percorso: string, init: RequestInit = {}): Promise<Response> =>
-    chiamaHttp(`${radice}/${VERSIONE_API}${percorso}`, init, rete).catch(rietichetta)
+  const chiama = (
+    percorso: string,
+    init: RequestInit = {},
+    opzioniRete: typeof rete = rete,
+  ): Promise<Response> =>
+    chiamaHttp(`${radice}/${VERSIONE_API}${percorso}`, init, opzioniRete).catch(rietichetta)
 
   const esito = <T>(risposta: Response): Promise<T> => esitoHttp<T>(risposta).catch(rietichetta)
 
@@ -120,6 +139,19 @@ export function creaClientMediaManager(opzioni: OpzioniClientMediaManager): Clie
         return r.ok
       } catch {
         return false
+      }
+    },
+
+    async chiaveAccettata() {
+      if (!opzioni.apiKey) return false
+      try {
+        const r = await chiama(`/media/${Number.MAX_SAFE_INTEGER}/content`, {
+          headers: intestazioni(),
+        })
+        if (r.status === 401 || r.status === 403) return false
+        return r.ok || r.status === 404 ? true : null
+      } catch {
+        return null
       }
     },
 
@@ -146,15 +178,19 @@ export function creaClientMediaManager(opzioni: OpzioniClientMediaManager): Clie
     },
 
     async caricaMediaDaUrl(url, titolo, mediaType) {
-      const risposta = await chiama('/media/from-url', {
-        method: 'POST',
-        headers: intestazioni({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          url,
-          title: titolo,
-          ...(mediaType ? { media_type: mediaType } : {}),
-        }),
-      })
+      const risposta = await chiama(
+        '/media/from-url',
+        {
+          method: 'POST',
+          headers: intestazioni({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            url,
+            title: titolo,
+            ...(mediaType ? { media_type: mediaType } : {}),
+          }),
+        },
+        { timeoutMs: TEMPO_DOWNLOAD_MS, ...rete },
+      )
       if (risposta.status === 409) {
         const q = new URLSearchParams({ title: titolo })
         const elenco = await esito<ElencoMedia>(
