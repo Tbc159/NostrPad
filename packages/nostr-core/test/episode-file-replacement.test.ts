@@ -6,6 +6,7 @@ import {
   cancellaVersioniPrecedenti,
   dataNelFeed,
   guidNelFeed,
+  modificaEpisodio,
   sostituisciFileEpisodio,
   ultimaVersionePerGuid,
 } from '../src/podcast/sostituzione.js'
@@ -110,6 +111,75 @@ describe('sostituisciFileEpisodio', () => {
     expect(() =>
       sostituisciFileEpisodio(importato, { immagine: 'https://x/y.jpg' }, CREATO),
     ).toThrow(/orologio/)
+  })
+})
+
+describe('modificaEpisodio', () => {
+  const firmato = (t: ReturnType<typeof modificaEpisodio>) =>
+    ({ ...t, id: '1'.repeat(64), pubkey: PK, sig: '' }) as NostrEvent
+
+  it('changes only the fields given, and stays the same episode', () => {
+    const nuovo = modificaEpisodio(
+      importato,
+      { title: 'Titolo corretto', content: 'Note nuove', numero: 3 },
+      CREATO + 1,
+    )
+    expect(tag(nuovo, 'title')).toEqual([['title', 'Titolo corretto']])
+    expect(tag(nuovo, 'episode')).toEqual([['episode', '3']])
+    expect(nuovo.content).toBe('Note nuove')
+    for (const nome of ['description', 'image', 'audio', 'duration', 'season', 'alt']) {
+      expect(tag(nuovo, nome)).toEqual(tag(importato, nome))
+    }
+    expect(guidNelFeed(firmato(nuovo))).toBe(guidNelFeed(importato))
+    expect(dataNelFeed(firmato(nuovo))).toBe(dataNelFeed(importato))
+  })
+
+  it('removes a field with null, and does not bring it back as an extra tag', () => {
+    const nuovo = modificaEpisodio(importato, { image: null, stagione: null }, CREATO + 1)
+    expect(tag(nuovo, 'image')).toEqual([])
+    expect(tag(nuovo, 'season')).toEqual([])
+    expect(tag(nuovo, 'episode')).toHaveLength(1)
+  })
+
+  it('moves the date when asked, and keeps the feed’s when it is emptied', () => {
+    const ieri = CREATO - 86_400
+    expect(dataNelFeed(firmato(modificaEpisodio(nativo, { publishedAt: ieri }, CREATO + 1)))).toBe(
+      ieri,
+    )
+    expect(dataNelFeed(firmato(modificaEpisodio(nativo, { publishedAt: null }, CREATO + 1)))).toBe(
+      CREATO,
+    )
+    expect(() => modificaEpisodio(nativo, { publishedAt: CREATO + 9 }, CREATO + 1)).toThrow(
+      /futuro/,
+    )
+  })
+
+  it('names the audio file without touching its address, with or without a size', () => {
+    const audio = { url: 'https://b/x.mp3', mime: 'audio/mpeg' }
+    const senzaPeso = modificaEpisodio(
+      importato,
+      { audio: [{ ...audio, name: 'ep1.mp3' }] },
+      CREATO + 1,
+    )
+    expect(tag(senzaPeso, 'audio')).toEqual([['audio', audio.url, audio.mime, '', 'ep1.mp3']])
+    expect(podcastEpisodeDefinition.parse(firmato(senzaPeso)).audio).toEqual([
+      { ...audio, name: 'ep1.mp3' },
+    ])
+    const conPeso = modificaEpisodio(
+      importato,
+      { audio: [{ ...audio, size: 12, name: 'ep1.mp3' }] },
+      CREATO + 1,
+    )
+    expect(podcastEpisodeDefinition.parse(firmato(conPeso)).audio).toEqual([
+      { ...audio, size: 12, name: 'ep1.mp3' },
+    ])
+  })
+
+  it('lets a description be added to an episode published without one', () => {
+    const senza = { ...nativo, tags: nativo.tags.filter((t) => t[0] !== 'description') }
+    expect(() => modificaEpisodio(senza, { title: 'X' }, CREATO + 1)).toThrow(/descrizione/)
+    const nuovo = modificaEpisodio(senza, { description: 'Eccola' }, CREATO + 1)
+    expect(tag(nuovo, 'description')).toEqual([['description', 'Eccola']])
   })
 })
 

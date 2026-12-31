@@ -21,6 +21,7 @@ import {
   type RisultatoPubblicazione,
   type TipoPodcast,
   type Valore,
+  type AudioEpisodio,
 } from '@nmc/nostr-core'
 
 import type { SceltaChiave } from '~/composables/useChiaveDedicata'
@@ -67,7 +68,7 @@ export interface FileMancanti {
  * hand. `immagine: null` is the choice to go without an image of its own.
  */
 export interface FileAllegati {
-  audio?: { url: string; mime: string; size?: number }
+  audio?: AudioEpisodio & { mime: string }
   immagine?: string | null
 }
 
@@ -713,7 +714,7 @@ export function useImportPodcast() {
      * by hand once the file is downloaded from the old host. The size the old
      * feed declared is saved with it, so the new feed does not have to ask.
      */
-    let audio: { url: string; mime?: string; size?: number }
+    let audio: AudioEpisodio
     const audioAllegato = giaQui().audio
     if (audioAllegato) {
       audio = audioAllegato
@@ -725,14 +726,20 @@ export function useImportPodcast() {
       })
       note.push(...(r.avvisi ?? []))
       const size = r.size ?? (r.nonCopiato || !copia ? e.audio!.peso : undefined)
-      audio = { url: r.url, ...(r.mime ? { mime: r.mime } : {}), ...(size ? { size } : {}) }
+      audio = {
+        url: r.url,
+        ...(r.mime ? { mime: r.mime } : {}),
+        ...(size ? { size } : {}),
+        // On Blossom the address is a hash: the old name says which file it was.
+        ...(copia && !r.nonCopiato ? { name: nomeDaUrl(e.audio!.url, 'audio') } : {}),
+      }
       if (r.nonCopiato) {
         note.push(t('import.keptOriginal', { name: nomeDaUrl(r.url, 'audio'), why: r.nonCopiato }))
         restatiOriginali.value = new Set([...restatiOriginali.value, chiave])
       }
       // A copy that worked is kept: a later run does not download it again.
       else if (copia && r.mime) {
-        ricorda({ audio: { url: r.url, mime: r.mime, ...(size ? { size } : {}) } })
+        ricorda({ audio: { ...audio, mime: r.mime } })
       }
     }
 
@@ -903,7 +910,7 @@ export function useImportPodcast() {
         [chiave]: {
           ...allegati.value[chiave],
           ...(tipo === 'audio'
-            ? { audio: { url: descrittore.url, mime, size: file.size } }
+            ? { audio: { url: descrittore.url, mime, size: file.size, name: file.name } }
             : { immagine: descrittore.url }),
         },
       }

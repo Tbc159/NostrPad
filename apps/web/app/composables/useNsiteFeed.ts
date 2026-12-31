@@ -1,26 +1,29 @@
 import {
+  NSITE_ROOT_KIND,
   buildPodcastFeed,
+  buildRootManifest,
+  certaintyOf,
   episodeGuid,
   episodiCheSparirebbero,
   inputDaVoceDelFeed,
   leggiFeedEsterno,
-  podcastEpisodeDefinition,
-  podcastGuidPerUrl,
-  podcastMetadataDefinition,
-  schedaConGuid,
-  schedaModificata,
-  buildRootManifest,
   loadReplaceable,
   mergeRelayLists,
   normalizeNsitePath,
   nsiteFiles,
   nsiteGatewayUrl,
   nsiteHashFor,
-  NSITE_ROOT_KIND,
+  podcastEpisodeDefinition,
+  podcastGuidPerUrl,
+  podcastMetadataDefinition,
+  readReplaceable,
   requestAllPages,
   riassumiFeedPodcast,
+  schedaConGuid,
+  schedaModificata,
   sha256Hex,
   type BuiltFeed,
+  type Certainty,
   type EpisodioFeed,
   type NostrEvent,
   type RiassuntoFeed,
@@ -46,6 +49,10 @@ export interface NsiteFeedDraft {
   url: string
   /** The root manifest on the relays now, if any. */
   manifest: NostrEvent | null
+  /** How far «there is a site» or «there is none» can be trusted. */
+  site: Certainty
+  /** The relays that did not answer about the site. */
+  silent: string[]
   /** True when the manifest already serves exactly these bytes at the path. */
   upToDate: boolean
   /** Enclosures whose size could not be read from the browser. */
@@ -134,6 +141,10 @@ export function useNsiteFeed() {
   /** The card as last read, and whether the site already serves a feed at the path. */
   const card = ref<NostrEvent | null>(null)
   const feedPublished = ref(false)
+  /** What the last reading of the site was worth: see `certaintyOf`. */
+  const site = ref<Certainty>('unknown')
+  /** The user says this key has no site, where the relays could not. */
+  const noSiteConfirmed = ref(false)
   /** The stable address the card declares (tag `feed`), when it does. */
   const cardAddress = computed(() => {
     if (!card.value) return null
@@ -150,6 +161,28 @@ export function useNsiteFeed() {
       return nsiteGatewayUrl(gateway.value, identity.pubkey, path)
     } catch {
       return null
+    }
+  }
+
+  /**
+   * The key's root site, and whether the answer can be built upon. The
+   * gateway's relay must have answered: every publication goes there, so it is
+   * the one that knows.
+   */
+  async function readSite(
+    pubkey: string,
+  ): Promise<{ manifest: NostrEvent | null; site: Certainty; silent: string[] }> {
+    if (!pool) return { manifest: null, site: 'unknown', silent: [...sources.value] }
+    const read = await readReplaceable(
+      pool,
+      sources.value,
+      { kind: NSITE_ROOT_KIND, pubkey },
+      { timeoutMs: 8000 },
+    )
+    return {
+      manifest: read.event,
+      site: certaintyOf(read, nsiteRelay.value || null),
+      silent: read.silent,
     }
   }
 
@@ -218,6 +251,7 @@ export function useNsiteFeed() {
     draft.value = null
     check.value = null
     uploadedTo.value = []
+    noSiteConfirmed.value = false
     publisher.azzera()
     if (!pool || !identity.pubkey) {
       error.value = t('feed.signInFirst')
@@ -230,15 +264,10 @@ export function useNsiteFeed() {
       const feedUrl = url(path)
       if (!feedUrl) throw new Error(t('feed.noGateway'))
 
-      const [showCard, profile, manifest, episodes] = await Promise.all([
+      const [showCard, profile, siteNow, episodes] = await Promise.all([
         loadReplaceable(pool, sources.value, { kind: 10154, pubkey }, { timeoutMs: 8000 }),
         loadReplaceable(pool, sources.value, { kind: 0, pubkey }, { timeoutMs: 8000 }),
-        loadReplaceable(
-          pool,
-          sources.value,
-          { kind: NSITE_ROOT_KIND, pubkey },
-          { timeoutMs: 8000 },
-        ),
+        readSite(pubkey),
         requestAllPages(
           pool,
           sources.value,
@@ -249,6 +278,8 @@ export function useNsiteFeed() {
       if (!showCard) {
         throw new Error(t('feed.errors.noCard'))
       }
+      const { manifest } = siteNow
+      site.value = siteNow.site
 
       // A size the episode declares (written at import) needs no request: only
       // the others are asked, and a server without CORS cannot answer anyway.
@@ -288,6 +319,8 @@ export function useNsiteFeed() {
         sha256,
         url: feedUrl,
         manifest,
+        site: siteNow.site,
+        silent: siteNow.silent,
         upToDate: manifest ? nsiteHashFor(manifest, path) === sha256 : false,
         unknownLengths,
         bytes: new TextEncoder().encode(built.xml).length,
@@ -312,6 +345,8 @@ export function useNsiteFeed() {
     error.value = null
     // Never published over episodes it would drop: the apps would remove them.
     if (d.lost.length) return false
+    // Nor over a site nobody could read: the new manifest would erase it.
+    if (d.site === 'unknown' || (d.site === 'unsure' && !noSiteConfirmed.value)) return false
     busy.value = 'publishing'
     try {
       const path = normalizeNsitePath(rawPath)
@@ -328,15 +363,20 @@ export function useNsiteFeed() {
       // Read the manifest again right before signing: another device or tool
       // may have changed the root site since «Prepare», and building on a
       // stale version would drop its paths.
+      const now = await readSite(identity.pubkey)
+      if (now.site === 'unknown') {
+        throw new Error(t('feed.site.unknown', { relays: now.silent.join(', ') }))
+      }
+      // It was not there at «Prepare», so nobody has compared its feed.
+      if (now.manifest && !d.manifest) throw new Error(t('feed.site.appeared'))
+      if (now.site === 'unsure' && !d.manifest && !noSiteConfirmed.value) {
+        draft.value = { ...d, site: 'unsure', silent: now.silent }
+        return false
+      }
       const latest =
-        (pool
-          ? await loadReplaceable(
-              pool,
-              sources.value,
-              { kind: NSITE_ROOT_KIND, pubkey: identity.pubkey },
-              { timeoutMs: 8000 },
-            )
-          : null) ?? d.manifest
+        now.manifest && d.manifest && now.manifest.created_at < d.manifest.created_at
+          ? d.manifest
+          : (now.manifest ?? d.manifest)
       const template = await buildRootManifest({
         previous: latest,
         files: [{ path, sha256: d.sha256 }],
@@ -346,7 +386,8 @@ export function useNsiteFeed() {
       const signed = await identity.firma(template)
       const ok = await publisher.pubblica(signed, destinations.value, { strategia: 'tutti' })
       if (ok) {
-        draft.value = { ...d, manifest: signed, upToDate: true }
+        draft.value = { ...d, manifest: signed, site: 'exists', silent: [], upToDate: true }
+        site.value = 'exists'
         await writeGuidIntoCard(d)
       }
       return ok
@@ -500,16 +541,13 @@ export function useNsiteFeed() {
     const pubkey = identity.pubkey
     try {
       const path = normalizeNsitePath(rawPath)
-      const [c, manifest] = await Promise.all([
+      const [c, siteNow] = await Promise.all([
         loadReplaceable(pool, sources.value, { kind: 10154, pubkey }, { timeoutMs: 8000 }),
-        loadReplaceable(
-          pool,
-          sources.value,
-          { kind: NSITE_ROOT_KIND, pubkey },
-          { timeoutMs: 8000 },
-        ),
+        readSite(pubkey),
       ])
+      const { manifest } = siteNow
       card.value = c
+      site.value = siteNow.site
       feedPublished.value = !!manifest && !!nsiteHashFor(manifest, path)
     } catch {
       // Nothing to show: the panel stays on its defaults.
@@ -520,7 +558,8 @@ export function useNsiteFeed() {
    * Writes the address the apps will use into the card (tag `feed`). A card
    * whose feed was never published takes its identity from that address too;
    * one already served somewhere keeps the identity it has, or gets it from
-   * the next feed publication.
+   * the next feed publication. When the relays could not say whether a feed
+   * is published, the identity is left for that publication too.
    */
   async function saveAddress(rawPath: string, address: string): Promise<boolean> {
     error.value = null
@@ -532,7 +571,9 @@ export function useNsiteFeed() {
     }
     busy.value = 'publishing'
     try {
-      const guid = !feedPublished.value && address ? await podcastGuidPerUrl(address) : undefined
+      const neverPublished =
+        !feedPublished.value && (site.value === 'none' || site.value === 'exists')
+      const guid = neverPublished && address ? await podcastGuidPerUrl(address) : undefined
       const template = schedaModificata(
         c,
         { feedUrl: address, ...(guid ? { podcastGuid: guid } : {}) },
@@ -566,6 +607,7 @@ export function useNsiteFeed() {
     card,
     cardAddress,
     feedPublished,
+    noSiteConfirmed,
     load,
     saveAddress,
     url,

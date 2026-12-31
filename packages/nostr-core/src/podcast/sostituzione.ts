@@ -1,11 +1,15 @@
-import { podcastEpisodeDefinition, type PodcastEpisodeInput } from '../kinds/definitions/podcast.js'
+import {
+  podcastEpisodeDefinition,
+  type AudioEpisodio,
+  type PodcastEpisodeInput,
+} from '../kinds/definitions/podcast.js'
 import { deletionDefinition } from '../kinds/definitions/deletion.js'
 import { fondiTag, tagAggiuntivi } from '../kinds/preservation.js'
 import type { EventTemplate, NostrEvent } from '../kinds/types.js'
 
 /**
- * Replacing the file of a published episode without the apps noticing a new
- * episode.
+ * Changing a published episode — its file or its fields — without the apps
+ * noticing a new episode.
  *
  * A kind 54 is a regular event: it cannot be edited, only published again.
  * What the feed service does with two of them is what makes this safe: among
@@ -24,7 +28,7 @@ import type { EventTemplate, NostrEvent } from '../kinds/types.js'
  */
 
 export interface FileSostitutivi {
-  audio?: { url: string; mime?: string; size?: number }
+  audio?: AudioEpisodio
   immagine?: string
   /** The new file's length in seconds, when the browser could read it. */
   durata?: number
@@ -41,19 +45,25 @@ export function dataNelFeed(evento: NostrEvent): number {
 }
 
 /**
- * The template of the same episode with the new files.
+ * What can change in a published episode: every field but the GUID, which is
+ * what makes it the same episode. A field left out stays as it was; `null`
+ * removes it.
+ */
+export type ModificheEpisodio = {
+  [K in keyof Omit<PodcastEpisodeInput, 'guidOriginale'>]?: PodcastEpisodeInput[K] | null
+}
+
+/**
+ * The template of the same episode with some fields changed.
  *
  * @param now the signing time; it must be later than the original's
  *            `created_at`, or the feed service would keep the old one.
  */
-export function sostituisciFileEpisodio(
+export function modificaEpisodio(
   evento: NostrEvent,
-  nuovi: FileSostitutivi,
+  modifiche: ModificheEpisodio,
   now: number,
 ): EventTemplate {
-  if (!nuovi.audio && nuovi.immagine === undefined) {
-    throw new Error('Scegli un file da sostituire: l’audio o l’immagine.')
-  }
   if (now <= evento.created_at) {
     throw new Error(
       'L’orologio di questo dispositivo è indietro rispetto all’episodio pubblicato: il feed terrebbe la versione vecchia.',
@@ -64,21 +74,51 @@ export function sostituisciFileEpisodio(
   const letto = Object.fromEntries(
     Object.entries(podcastEpisodeDefinition.parse(evento)).filter(([, v]) => v !== undefined),
   ) as unknown as PodcastEpisodeInput
-  const ctxOriginale = { pubkey: evento.pubkey, now: evento.created_at }
-  const comeEra = podcastEpisodeDefinition.build(letto, ctxOriginale)
-
-  const nuovo = podcastEpisodeDefinition.build(
+  // Only the tag names matter here. An episode of another client may lack what
+  // our build demands: that must not prevent adding it.
+  const comeEra = podcastEpisodeDefinition.build(
     {
       ...letto,
-      guidOriginale: letto.guidOriginale ?? evento.id,
-      publishedAt: letto.publishedAt ?? evento.created_at,
+      title: letto.title.trim() || '-',
+      description: letto.description?.trim() || '-',
+      audio: letto.audio.length ? letto.audio : [{ url: '-' }],
+    },
+    { pubkey: evento.pubkey, now: Math.max(now, letto.publishedAt ?? 0) },
+  )
+
+  const nuovo = podcastEpisodeDefinition.build(
+    Object.fromEntries(
+      Object.entries({
+        ...letto,
+        ...Object.fromEntries(Object.entries(modifiche).filter(([, v]) => v !== undefined)),
+        guidOriginale: letto.guidOriginale ?? evento.id,
+        // Emptied or never there, the date stays the one the feed was showing.
+        publishedAt: modifiche.publishedAt ?? letto.publishedAt ?? evento.created_at,
+      }).filter(([, v]) => v !== null),
+    ) as unknown as PodcastEpisodeInput,
+    { pubkey: evento.pubkey, now },
+  )
+  return { ...nuovo, tags: fondiTag(nuovo.tags, tagAggiuntivi(evento, comeEra)) }
+}
+
+/** The template of the same episode with the new files. */
+export function sostituisciFileEpisodio(
+  evento: NostrEvent,
+  nuovi: FileSostitutivi,
+  now: number,
+): EventTemplate {
+  if (!nuovi.audio && nuovi.immagine === undefined) {
+    throw new Error('Scegli un file da sostituire: l’audio o l’immagine.')
+  }
+  return modificaEpisodio(
+    evento,
+    {
       ...(nuovi.audio ? { audio: [nuovi.audio] } : {}),
       ...(nuovi.immagine !== undefined ? { image: nuovi.immagine } : {}),
       ...(nuovi.durata && nuovi.durata > 0 ? { duration: nuovi.durata } : {}),
     },
-    { pubkey: evento.pubkey, now },
+    now,
   )
-  return { ...nuovo, tags: fondiTag(nuovo.tags, tagAggiuntivi(evento, comeEra)) }
 }
 
 /**

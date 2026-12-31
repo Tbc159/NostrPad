@@ -138,9 +138,18 @@ export const podcastEpisodeSchema = z.object({
    * `size`, in bytes, is NostrPad's: a fourth element of the `audio` tag after
    * the MIME type, which other readers ignore. It spares the feed asking a
    * server that may not answer a browser (no CORS) how big the file is.
+   *
+   * `name`, a fifth element of ours too, is the file's name: on Blossom the
+   * address is the file's hash, which says nothing to whoever has to tell one
+   * recording from another. It is a label — the address does not change with it.
    */
   audio: z.array(
-    z.object({ url: z.string(), mime: z.string().optional(), size: z.number().optional() }),
+    z.object({
+      url: z.string(),
+      mime: z.string().optional(),
+      size: z.number().optional(),
+      name: z.string().optional(),
+    }),
   ),
   /** The duration in seconds, when declared: the feed puts it in itunes:duration. */
   duration: z.number().optional(),
@@ -161,12 +170,32 @@ export const podcastEpisodeSchema = z.object({
 
 export type PodcastEpisodeParsed = z.infer<typeof podcastEpisodeSchema>
 
+/** An audio source: `size` in bytes and `name`, the file's, are NostrPad's additions. */
+export interface AudioEpisodio {
+  url: string
+  mime?: string
+  size?: number
+  name?: string
+}
+
+/**
+ * The `audio` tag. The elements are positional, so a name without a size
+ * leaves the size empty; and without a MIME type there is neither.
+ */
+function tagAudio(a: AudioEpisodio): string[] {
+  if (!a.mime) return ['audio', a.url]
+  const size = a.size && a.size > 0 ? String(Math.round(a.size)) : ''
+  const name = a.name?.trim() ?? ''
+  if (name) return ['audio', a.url, a.mime, size, name]
+  return size ? ['audio', a.url, a.mime, size] : ['audio', a.url, a.mime]
+}
+
 export interface PodcastEpisodeInput {
   content?: string
   title: string
   description?: string
   image?: string
-  audio: { url: string; mime?: string; size?: number }[]
+  audio: AudioEpisodio[]
   /** Seconds; it gets rounded. */
   duration?: number
   /** Present (even empty) = an explicit episode. */
@@ -226,6 +255,7 @@ export const podcastEpisodeDefinition = defineKind<PodcastEpisodeParsed, Podcast
             url: t[1] as string,
             ...(t[2] ? { mime: t[2] } : {}),
             ...(t[2] && Number.isInteger(size) && size > 0 ? { size } : {}),
+            ...(t[2] && t[4] ? { name: t[4] } : {}),
           }
         }),
       ...(Number.isFinite(durata) && durata > 0 ? { duration: durata } : {}),
@@ -283,13 +313,7 @@ export const podcastEpisodeDefinition = defineKind<PodcastEpisodeParsed, Podcast
         ...optionalTag('image', input.image),
         // The MIME type is optional per the specification, but without it the
         // player has to guess it from the URL's extension.
-        ...input.audio.map((a) =>
-          a.mime
-            ? a.size && a.size > 0
-              ? ['audio', a.url, a.mime, String(Math.round(a.size))]
-              : ['audio', a.url, a.mime]
-            : ['audio', a.url],
-        ),
+        ...input.audio.map(tagAudio),
         ...(input.duration && input.duration > 0
           ? [['duration', String(Math.round(input.duration))]]
           : []),

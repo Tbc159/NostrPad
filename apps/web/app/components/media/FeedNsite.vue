@@ -231,7 +231,11 @@ const caddy = computed(
           variant="primario"
           :loading="nsite.busy.value === 'publishing'"
           :disabled="
-            !identity.puoFirmare || !!nsite.busy.value || nsite.draft.value.lost.length > 0
+            !identity.puoFirmare ||
+            !!nsite.busy.value ||
+            nsite.draft.value.lost.length > 0 ||
+            nsite.draft.value.site === 'unknown' ||
+            (nsite.draft.value.site === 'unsure' && !nsite.noSiteConfirmed.value)
           "
           @click="nsite.publish(path)"
         >
@@ -311,6 +315,18 @@ const caddy = computed(
           </template>
         </BaseAlert>
 
+        <!-- ── The site could not be read for sure: publishing might erase it ── -->
+        <BaseAlert v-if="nsite.draft.value.site === 'unknown'" tono="pericolo">
+          {{ t('feed.site.unknown', { relays: nsite.draft.value.silent.join(', ') }) }}
+        </BaseAlert>
+        <BaseAlert v-else-if="nsite.draft.value.site === 'unsure'" tono="avviso">
+          {{ t('feed.site.unsure', { relays: nsite.draft.value.silent.join(', ') }) }}
+          <label class="mt-2 flex items-start gap-2">
+            <input v-model="nsite.noSiteConfirmed.value" type="checkbox" class="mt-1" />
+            {{ t('feed.site.confirm') }}
+          </label>
+        </BaseAlert>
+
         <BaseAlert :tono="nsite.draft.value.upToDate ? 'successo' : 'info'">
           <strong>
             {{ t('feed.summary.episodes', { n: nsite.draft.value.built.episodes.length }) }}
@@ -328,7 +344,9 @@ const caddy = computed(
             <template v-else-if="nsite.draft.value.manifest">
               {{ t('feed.summary.siteExists', { path }) }}
             </template>
-            <template v-else>{{ t('feed.summary.newSite') }}</template>
+            <template v-else-if="nsite.draft.value.site === 'none'">
+              {{ t('feed.summary.newSite') }}
+            </template>
           </span>
           <span class="mt-1 block text-xs">
             podcast:guid {{ nsite.draft.value.built.podcastGuid }} · sha256

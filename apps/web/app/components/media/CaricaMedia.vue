@@ -255,6 +255,12 @@ function pesoLeggibile(byte: number): string {
 }
 
 // ─── The event ───────────────────────────────────────────────────────────────
+function nomeCaricato(url: string): { name?: string } {
+  const nome = upload.caricati.value.find((m) => m.descrittore?.url === url)?.nome.trim()
+  // A resumed draft without a name takes the address's last part: not a name.
+  return nome && !url.endsWith(nome) ? { name: nome } : {}
+}
+
 /** The event these fields and files make, as the chosen kind's definition takes it. */
 function inputEvento(): Record<string, unknown> | null {
   const allegati = upload.imeta.value
@@ -291,6 +297,8 @@ function inputEvento(): Record<string, unknown> | null {
         url: a.url,
         ...(a.mime ? { mime: a.mime } : {}),
         ...(a.size ? { size: a.size } : {}),
+        // On Blossom the address is a hash: the name says which file it was.
+        ...nomeCaricato(a.url),
       })),
       ...(durata ? { duration: durata } : {}),
       ...datiSerie.value,
@@ -409,9 +417,10 @@ async function riprendi(id: string): Promise<void> {
     // and no size. What is there is adopted, and that is said.
     const allegati =
       trovato.kind === 54
-        ? (dati.audio ?? []).map((a: { url: string; mime?: string }) => ({
+        ? (dati.audio ?? []).map((a: { url: string; mime?: string; name?: string }) => ({
             url: a.url,
             ...(a.mime ? { mime: a.mime } : {}),
+            ...(a.name ? { nome: a.name } : {}),
           }))
         : trovato.kind === 1063
           ? [
@@ -429,9 +438,11 @@ async function riprendi(id: string): Promise<void> {
     upload.adotta(
       allegati.map((a: Record<string, unknown>) => ({
         nome:
+          String(a.nome ?? '') ||
           String(a.url ?? '')
             .split('/')
-            .pop() || 'file',
+            .pop() ||
+          'file',
         imeta: a,
         copie: [String(a.url ?? '')],
         descrittore: {

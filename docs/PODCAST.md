@@ -48,7 +48,16 @@ cases:
 - **audio is declared with the `audio` tag, not with `imeta`**: no hash, no
   size. A listener cannot verify that the file is the one that was published —
   the specification wants it that way, and the client says so on the page
-  instead of silently correcting it.
+  instead of silently correcting it. NostrPad adds two elements of its own
+  after the MIME type, which other clients ignore: the size, for the feed's
+  enclosure, and the file's name, because on Blossom the address is a hash. A
+  name without a size leaves the size empty:
+  `["audio", "<url>", "audio/mpeg", "", "episode-1.mp3"]`.
+- **an episode is not editable**: kind 54 is a regular event, so a change is a
+  new one with the same `podcast:item:guid` and the same `published_at`. The
+  feed keeps the newest of each GUID, and a deletion request (NIP-09) goes out
+  for the old ones. _Podcast → Episodes_ → the episode does it, and then the
+  feed has to be published again for the apps to see it.
 - **10154 and 10064 always go to every write relay**, whatever strategy you
   picked in the settings — unlike notes. A podcast player reads from a relay
   of its own and does not ask the client where it published: if the card ends
@@ -66,7 +75,7 @@ Everything lives in the **Podcast** section, one tab per job.
 | The key the podcast lives on, the show card | _Podcast → Show_                                     | 10154                           |
 | "I am an author of this podcast"            | _Podcast → Show_ (right column)                      | 10064                           |
 | Uploading and publishing an episode         | _Podcast → Episodes → New episode_                   | 54                              |
-| Published episodes, replacing their files   | _Podcast → Episodes_                                 | 54 (+ 5 for the old version)    |
+| Published episodes, editing one, its files  | _Podcast → Episodes_, then the episode               | 54 (+ 5 for the old version)    |
 | Episode drafts left half-finished           | _Podcast → Episodes_ (below the list)                | 54                              |
 | The RSS feed, its address, OP3              | _Podcast → Feed_                                     | 15128 (NIP-5A), from 54 + 10154 |
 | What each platform still needs              | _Podcast → Distribution_                             | reads 10154 and 54              |
@@ -490,8 +499,8 @@ dedicated key.
    service's address is the installation's), «Copy the files of N episodes to
    Blossom» in _Podcast → Episodes_ copies them all in one go — same GUID and
    date, with a deletion request (NIP-09) for the old version. Without the
-   service, a file is replaced by hand after downloading it from the old
-   host's panel. **Episodes without a GUID** take their original audio URL as
+   service, a file is replaced by hand in the episode's card, after downloading
+   it from the old host's panel. **Episodes without a GUID** take their original audio URL as
    GUID, which is how the apps already knew them. The audio's size, declared
    by the old feed or measured on upload, is saved in the episode (a fourth
    element of its `audio` tag), so the feed never has to ask a server that
