@@ -37,7 +37,7 @@ every page («NostrPad v0.1.0 · <commit>»).
 
 - **A file downloaded through the service is verified before it goes to
   Blossom**: its SHA-256 is computed again in the browser and compared with
-  the one the service declares (`sha256`, NostrPad API 0.1.1). A different
+  the one the service declares (`sha256`, NostrPad API 0.1.0). A different
   file is not uploaded, and does not make the import give up on its server.
   A service that declares no hash works as before.
 - **Two notes on files that may not be whole**, in the import and in «Copy
