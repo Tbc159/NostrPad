@@ -23,7 +23,7 @@
     "logs": "./scripts/client.sh logs",
     "build:packages": "pnpm -r --filter './packages/**' build",
     "build": "pnpm build:packages && pnpm --filter @nmc/web build",
-    "build:pages": "pnpm build:packages && NITRO_PRESET=github-pages NUXT_APP_BASE_URL=${NUXT_APP_BASE_URL:-/NostrMediaClient/} pnpm --filter @nmc/web exec nuxt generate",
+    "build:pages": "pnpm build:packages && NITRO_PRESET=github-pages NUXT_APP_BASE_URL=${NUXT_APP_BASE_URL:-/NostrMediaClient/} pnpm --filter @nmc/web exec nuxt generate && node scripts/check-build-config.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
