@@ -2,8 +2,8 @@
 
 Everything that has changed in NostrPad (formerly NostrMediaClient), newest first.
 
-The first released version is **0.1.0** (git tag `v0.1.0`). Before it, and
-within it, the sections are dated milestones, each one a block of work that
+The first version will be **0.1.0**, still in progress: the repository has no
+tag yet, and `v0.1.0` will be the first. Within it, the sections are dated milestones, each one a block of work that
 was finished, verified and merged into `main`; a version heading marks where a
 release was cut. Within a section the entries follow the conventions of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Added, Changed,
@@ -22,7 +22,16 @@ Two things are worth knowing when reading what follows:
 
 ---
 
-## [Unreleased]
+## [0.1.0] — not tagged yet
+
+Everything below this heading, down to the start of the project. What is
+merged before the `v0.1.0` tag belongs to this version. The site already
+published as an nsite is a build of it, and says which one at the foot of
+every page («NostrPad v0.1.0 · <commit>»).
+
+---
+
+## 2026-12-31 — Files verified on their way to Blossom
 
 ### Added
 
@@ -44,16 +53,9 @@ Two things are worth knowing when reading what follows:
   (`media`), the one thing the app uses there: a service without image
   composition was reported as not answering.
 
-## [0.1.0] — 2026-12-30
-
-The first tagged version: everything below this heading, down to the start
-of the project. It is the version published as an nsite on the project's own
-infrastructure, and it says so at the foot of every page («NostrPad v0.1.0 ·
-<commit>»).
-
 ---
 
-## 2026-12-30 — Closing 0.1.0: Spotify for Creators, the show cover, the feed address, the service
+## 2026-12-30 — Spotify for Creators, the show cover, the feed address, the service
 
 ### Changed
 
