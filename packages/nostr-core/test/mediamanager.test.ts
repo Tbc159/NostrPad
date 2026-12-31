@@ -76,6 +76,35 @@ describe('reading and writing the media', () => {
   })
 })
 
+describe('whether the service accepts the key', () => {
+  const con = (apiKey: string | undefined, risposta: () => Promise<Response>) =>
+    creaClientMediaManager({
+      baseUrl: 'https://servizio.esempio',
+      ...(apiKey ? { apiKey } : {}),
+      fetch: risposta,
+    }).chiaveAccettata()
+  const stato = (n: number) => async (): Promise<Response> => new Response('{}', { status: n })
+
+  it('tells it from a medium that does not exist, against the service', async () => {
+    expect(await client.chiaveAccettata()).toBe(true)
+    const sbagliata = creaClientMediaManager({ baseUrl: servizio.url, apiKey: 'sbagliata' })
+    expect(await sbagliata.chiaveAccettata()).toBe(false)
+  })
+
+  it('does not ask without a key', async () => {
+    const mai = async (): Promise<Response> => {
+      throw new Error('asked')
+    }
+    expect(await con(undefined, mai)).toBe(false)
+  })
+
+  it('says it does not know when the service gives no answer about it', async () => {
+    expect(await con('k', stato(503))).toBe(null)
+    expect(await con('k', stato(429))).toBe(null)
+    expect(await con('k', () => Promise.reject(new TypeError('Failed to fetch')))).toBe(null)
+  })
+})
+
 describe("the archive's bytes", () => {
   it('sit behind the key: a direct <img src> or <audio src> would give a 401', async () => {
     const creato = await client.caricaMedia(

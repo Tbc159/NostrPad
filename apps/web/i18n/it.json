@@ -542,8 +542,11 @@
       "remove": "Togli la chiave",
       "check": "Verifica il servizio",
       "saved": "Chiave salvata in questo browser. Vale da subito, anche per l’import e la copia su Blossom.",
-      "healthy": "Il servizio risponde.",
-      "unhealthy": "Il servizio non risponde, o non accetta la chiave: le copie dei file che i browser non possono leggere restano da fare a mano.",
+      "healthy": "Il servizio risponde e accetta la chiave.",
+      "healthyKeyUnknown": "Il servizio risponde, ma non è stato possibile verificare la chiave: riprova tra poco.",
+      "keyMissing": "Il servizio risponde, ma serve una chiave: senza, i file che i browser non possono leggere non vengono copiati.",
+      "keyRefused": "Il servizio risponde, ma non accetta questa chiave: controllala e salvala di nuovo.",
+      "unhealthy": "Il servizio non risponde: le copie dei file che i browser non possono leggere restano da fare a mano.",
       "none": "Questa installazione non ha un servizio esterno."
     },
     "advanced": {

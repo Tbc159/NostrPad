@@ -7,6 +7,8 @@ import {
 } from '@nmc/nostr-core'
 import { defineStore } from 'pinia'
 
+import type { SaluteServizio } from '~/utils/statoServizio'
+
 /**
  * The connection to the media-manager microservice.
  *
@@ -50,7 +52,7 @@ export const useMediaManager = defineStore('mediamanager', () => {
   const apiKey = computed(() => override.value.apiKey ?? predefiniti.value.apiKey)
 
   /** The health per domain: `null` until it has been checked. */
-  const salute = ref<{ media: boolean; audio: boolean } | null>(null)
+  const salute = ref<(SaluteServizio & { audio: boolean }) | null>(null)
   const verificaInCorso = ref(false)
 
   const configurato = computed(() => normalizzaBaseUrl(baseUrl.value) !== '')
@@ -147,8 +149,12 @@ export const useMediaManager = defineStore('mediamanager', () => {
     }
     verificaInCorso.value = true
     try {
-      const [media, audioOk] = await Promise.all([c.salute('media'), c.salute('audio')])
-      salute.value = { media, audio: audioOk }
+      const [media, audioOk, chiave] = await Promise.all([
+        c.salute('media'),
+        c.salute('audio'),
+        c.chiaveAccettata(),
+      ])
+      salute.value = { media, audio: audioOk, chiave }
     } finally {
       verificaInCorso.value = false
     }

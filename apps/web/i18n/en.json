@@ -542,8 +542,11 @@
       "remove": "Remove the key",
       "check": "Check the service",
       "saved": "Key saved in this browser. It applies at once, to the import and the copy to Blossom too.",
-      "healthy": "The service answers.",
-      "unhealthy": "The service does not answer, or does not accept the key: the copies of files that browsers cannot read stay to be done by hand.",
+      "healthy": "The service answers and accepts the key.",
+      "healthyKeyUnknown": "The service answers, but the key could not be checked: try again in a while.",
+      "keyMissing": "The service answers, but it needs a key: without one, files that browsers cannot read are not copied.",
+      "keyRefused": "The service answers, but does not accept this key: check it and save it again.",
+      "unhealthy": "The service does not answer: the copies of files that browsers cannot read stay to be done by hand.",
       "none": "This installation has no external service."
     },
     "advanced": {

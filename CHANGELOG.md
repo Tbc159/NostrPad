@@ -61,6 +61,14 @@ every page («NostrPad v0.1.0 · <commit>»).
 - **«Check» in Settings → External services asks only for the file downloads**
   (`media`), the one thing the app uses there: a service without image
   composition was reported as not answering.
+- **«Check» looks at the key too.** The health check is public, so the service
+  «answered» with a wrong key or none at all. A missing key, a refused one and a
+  service that is down are now told apart.
+- **One bad file no longer makes an import give up on its server**: when the
+  service is up and says what is wrong with that file (404 on the old host,
+  download cut short, too big), the next files are still tried.
+- **A long download through the service is not cut after two minutes**: the app
+  waits the ten minutes the service allows itself.
 
 ---
 

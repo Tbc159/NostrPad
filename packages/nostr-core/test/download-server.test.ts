@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { ErroreServizio } from '../src/services/http.js'
 import { sha256Hex } from '../src/utils/hash.js'
 import {
   ErroreScaricamento,
@@ -61,6 +62,32 @@ describe('a failed download, and whose fault it is', () => {
     )
     expect(e.delServer).toBe(true)
     expect(e.message).toContain('nemmeno il servizio')
+  })
+
+  const conErrore = (stato: number | null, dettaglio?: string) =>
+    errore(
+      scaricaFile('https://cdn.esempio/1.mp3', TIPO_AUDIO, {
+        fetch: senzaCors,
+        mediaManager: {
+          ...servizioGiu,
+          async caricaMediaDaUrl(): Promise<never> {
+            throw new ErroreServizio('no', stato, dettaglio)
+          },
+        },
+      }),
+    )
+
+  it('blames the file when the service is up and says what is wrong with it', async () => {
+    expect((await conErrore(502, 'il server remoto ha risposto 404')).delServer).toBe(false)
+    expect((await conErrore(413)).delServer).toBe(false)
+    expect((await conErrore(415)).delServer).toBe(false)
+  })
+
+  it('keeps giving up when the other files would fail too', async () => {
+    // Down behind its proxy, out of reach, a wrong key, too many requests, no space.
+    for (const stato of [502, null, 401, 429, 507]) {
+      expect((await conErrore(stato)).delServer).toBe(true)
+    }
   })
 
   it('blames the file for an HTTP error', async () => {

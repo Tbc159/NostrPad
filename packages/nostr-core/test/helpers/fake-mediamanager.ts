@@ -161,10 +161,11 @@ export async function avviaMediaManagerFinto(
     if (byte) {
       const item = media.find((m) => m.id === Number(byte[1]))
       const token = url.searchParams.get('token')
-      if (!item) return rispondi(404, { detail: 'non trovato' })
+      // The key comes first, as in the service: a 404 tells nothing to whoever has none.
       if (!token && req.headers['x-api-key'] !== chiave) {
         return rispondi(401, { detail: 'No authorization token provided' })
       }
+      if (!item) return rispondi(404, { detail: 'non trovato' })
       if (token && token !== `v1.${item.id}.finto`) {
         return rispondi(401, { detail: 'token non valido' })
       }

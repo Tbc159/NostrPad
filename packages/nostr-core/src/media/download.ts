@@ -1,4 +1,5 @@
 import type { ClientMediaManager } from '../mediamanager/client.js'
+import { ErroreServizio } from '../services/http.js'
 import { sha256Hex } from '../utils/hash.js'
 
 /**
@@ -94,7 +95,9 @@ export async function titoloPerUrl(
  * service could not stand in for it, or there is none. That holds for every
  * file on the same server, so whoever downloads many of them can stop trying
  * after the first. An HTTP error or a file of the wrong type is about that one
- * file: `delServer` is false.
+ * file: `delServer` is false. So is a service that is up and says what went
+ * wrong with this file — a 404 on the old host, a download cut short, a size
+ * over the limit.
  */
 export class ErroreScaricamento extends Error {
   constructor(
@@ -108,6 +111,22 @@ export class ErroreScaricamento extends Error {
 
 /** The bytes received are not the ones the service downloaded. */
 class FileAlterato extends Error {}
+
+/** Statuses of the service that are about the file asked for, not about the service. */
+const STATI_DEL_FILE = new Set([400, 404, 409, 413, 415])
+
+/**
+ * Whether the service's failure is about this one file.
+ *
+ * A 502 is, only when it carries a reason: the service speaks, and could not
+ * get this file. Without one it is the proxy, and the service is down. A wrong
+ * key, a full disk, too many requests would stop the other files too.
+ */
+function riguardaIlFile(e: unknown): boolean {
+  if (e instanceof FileAlterato) return true
+  if (!(e instanceof ErroreServizio) || e.stato === null) return false
+  return STATI_DEL_FILE.has(e.stato) || (e.stato === 502 && !!e.dettaglio)
+}
 
 /** Below this, a declared size is a placeholder (0, 1…), not a measure. */
 const PESO_CREDIBILE = 10_000
@@ -196,8 +215,8 @@ export async function scaricaFile(
     const secondo = e instanceof Error ? e.message : String(e)
     throw new ErroreScaricamento(
       `${primoErrore}: il server non permette di ${leggi} da un’altra pagina, e nemmeno il servizio è riuscito a scaricar${atteso.pronome} (${secondo}).`,
-      // One damaged file says nothing about the other files of its server.
-      senzaRisposta && !(e instanceof FileAlterato),
+      // One file gone wrong says nothing about the other files of its server.
+      senzaRisposta && !riguardaIlFile(e),
     )
   }
 }

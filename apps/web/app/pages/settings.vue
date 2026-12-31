@@ -24,6 +24,9 @@ const op3 = useOp3()
  * (see stores/mediamanager.ts) and an empty field never erases it by mistake.
  */
 const servizio = useMediaManager()
+const verificaServizio = computed(() =>
+  servizio.salute ? esitoServizio(servizio.salute, !!servizio.apiKey) : null,
+)
 const chiaveServizio = ref('')
 const chiaveSalvata = ref(false)
 function salvaChiaveServizio(): void {
@@ -508,15 +511,8 @@ const etichettaModo = (modo: string | null): string =>
               </div>
             </form>
             <BaseAlert v-for="o in servizio.ostacoli" :key="o" tono="avviso">{{ o }}</BaseAlert>
-            <BaseAlert
-              v-if="servizio.salute"
-              :tono="servizio.salute.media ? 'successo' : 'pericolo'"
-            >
-              {{
-                servizio.salute.media
-                  ? t('settings.services.healthy')
-                  : t('settings.services.unhealthy')
-              }}
+            <BaseAlert v-if="verificaServizio" :tono="verificaServizio.tono">
+              {{ t(`settings.services.${verificaServizio.testo}`) }}
             </BaseAlert>
             <p v-if="chiaveSalvata" class="text-sm" role="status">
               {{ t('settings.services.saved') }}
