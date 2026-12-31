@@ -495,7 +495,11 @@ dedicated key.
    GUID, which is how the apps already knew them. The audio's size, declared
    by the old feed or measured on upload, is saved in the episode (a fourth
    element of its `audio` tag), so the feed never has to ask a server that
-   does not answer browsers. Above the safety limit (2 GB) the import goes in
+   does not answer browsers. **Whole files only**: a file that came through
+   the service is checked against the SHA-256 the service declares before it
+   goes to Blossom, whose own hash is checked after the upload. When the old
+   host declares no length, or the size is more than 10% away from the old
+   feed's, the file is copied and a note says to check it. Above the safety limit (2 GB) the import goes in
    batches, newest first; running it again skips what is already on the key.
 3. **Publish the feed** (_Podcast → Feed_): choose the address, prepare,
    publish, check.

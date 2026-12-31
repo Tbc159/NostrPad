@@ -2,8 +2,8 @@
 
 Everything that has changed in NostrPad (formerly NostrMediaClient), newest first.
 
-The first released version is **0.1.0** (git tag `v0.1.0`). Before it, and
-within it, the sections are dated milestones, each one a block of work that
+The first version will be **0.1.0**, still in progress: the repository has no
+tag yet, and `v0.1.0` will be the first. Within it, the sections are dated milestones, each one a block of work that
 was finished, verified and merged into `main`; a version heading marks where a
 release was cut. Within a section the entries follow the conventions of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — Added, Changed,
@@ -22,16 +22,40 @@ Two things are worth knowing when reading what follows:
 
 ---
 
-## [0.1.0] — 2026-12-30
+## [0.1.0] — not tagged yet
 
-The first tagged version: everything below this heading, down to the start
-of the project. It is the version published as an nsite on the project's own
-infrastructure, and it says so at the foot of every page («NostrPad v0.1.0 ·
-<commit>»).
+Everything below this heading, down to the start of the project. What is
+merged before the `v0.1.0` tag belongs to this version. The site already
+published as an nsite is a build of it, and says which one at the foot of
+every page («NostrPad v0.1.0 · <commit>»).
 
 ---
 
-## 2026-12-30 — Closing 0.1.0: Spotify for Creators, the show cover, the feed address, the service
+## 2026-12-31 — Files verified on their way to Blossom
+
+### Added
+
+- **A file downloaded through the service is verified before it goes to
+  Blossom**: its SHA-256 is computed again in the browser and compared with
+  the one the service declares (`sha256`, NostrPad API 0.1.0). A different
+  file is not uploaded, and does not make the import give up on its server.
+  A service that declares no hash works as before.
+- **Two notes on files that may not be whole**, in the import and in «Copy
+  the files to Blossom»: the old host declared no length
+  (`length_verified: false`), or the size is more than 10% away from the one
+  the old feed declares. The file is copied anyway.
+
+### Fixed
+
+- **A service that answers 502 with a reason is no longer said to be off**:
+  the reason (the old host answered 404, cut the download short…) is shown.
+- **«Check» in Settings → External services asks only for the file downloads**
+  (`media`), the one thing the app uses there: a service without image
+  composition was reported as not answering.
+
+---
+
+## 2026-12-30 — Spotify for Creators, the show cover, the feed address, the service
 
 ### Changed
 

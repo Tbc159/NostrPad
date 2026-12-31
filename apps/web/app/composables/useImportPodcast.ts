@@ -527,6 +527,7 @@ export function useImportPodcast() {
         // The card is replaceable: a cover left on the old host can be changed
         // later without a second version, so it does not hold the card back.
         const r = await sistemaFile(campi.immagine, 'immagine', { copia: true })
+        noteScheda.value.push(...(r.avvisi ?? []))
         if (r.nonCopiato) {
           noteScheda.value.push(
             t('import.keptOriginalCover', {
@@ -621,7 +622,14 @@ export function useImportPodcast() {
     url: string,
     tipo: 'audio' | 'immagine' | 'testo',
     opzioni: { mime?: string; peso?: number; copia: boolean },
-  ): Promise<{ url: string; mime?: string; size?: number; nonCopiato?: string }> {
+  ): Promise<{
+    url: string
+    mime?: string
+    size?: number
+    nonCopiato?: string
+    /** Copied, but perhaps not whole: to be said, not to be stopped for. */
+    avvisi?: string[]
+  }> {
     const originale = { url, ...(opzioni.mime ? { mime: opzioni.mime } : {}) }
     if (!opzioni.copia) return originale
 
@@ -641,10 +649,12 @@ export function useImportPodcast() {
     try {
       fase.value = t('import.steps.download', { name: nomeDaUrl(url, tipo) })
       const opzioniDownload = { mediaManager: servizio.client }
-      const { blob } =
+      const scaricato =
         tipo === 'immagine'
           ? await scaricaImmagine(url, opzioniDownload)
           : await scaricaFile(url, tipo === 'audio' ? TIPO_AUDIO : TIPO_TESTO, opzioniDownload)
+      const { blob } = scaricato
+      const avvisi = avvisiIntegrita(scaricato, nomeDaUrl(url, tipo), opzioni.peso, t)
       const mime = opzioni.mime ?? (blob.type || 'application/octet-stream')
       const { descrittore } = await blossom.carica(
         blob,
@@ -656,7 +666,12 @@ export function useImportPodcast() {
           })
         },
       )
-      return { url: descrittore.url, mime, ...(descrittore.size ? { size: descrittore.size } : {}) }
+      return {
+        url: descrittore.url,
+        mime,
+        ...(descrittore.size ? { size: descrittore.size } : {}),
+        avvisi,
+      }
     } catch (e) {
       serverNonLeggibili.ricorda(url, e)
       const motivo =
@@ -675,6 +690,7 @@ export function useImportPodcast() {
       copia,
       ...(file.mime ? { mime: file.mime } : {}),
     })
+    note.push(...(r.avvisi ?? []))
     if (r.nonCopiato) {
       note.push(t('import.keptOriginal', { name: nomeDaUrl(file.url, 'testo'), why: r.nonCopiato }))
     }
@@ -707,6 +723,7 @@ export function useImportPodcast() {
         ...(e.audio!.mime ? { mime: e.audio!.mime } : {}),
         ...(e.audio!.peso ? { peso: e.audio!.peso } : {}),
       })
+      note.push(...(r.avvisi ?? []))
       const size = r.size ?? (r.nonCopiato || !copia ? e.audio!.peso : undefined)
       audio = { url: r.url, ...(r.mime ? { mime: r.mime } : {}), ...(size ? { size } : {}) }
       if (r.nonCopiato) {
@@ -726,6 +743,7 @@ export function useImportPodcast() {
     } else if (e.immagine) {
       const r = await sistemaFile(e.immagine, 'immagine', { copia })
       immagine = r.url
+      note.push(...(r.avvisi ?? []))
       if (r.nonCopiato) {
         note.push(
           t('import.keptOriginal', { name: nomeDaUrl(r.url, 'immagine'), why: r.nonCopiato }),

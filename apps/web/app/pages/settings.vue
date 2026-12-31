@@ -510,10 +510,10 @@ const etichettaModo = (modo: string | null): string =>
             <BaseAlert v-for="o in servizio.ostacoli" :key="o" tono="avviso">{{ o }}</BaseAlert>
             <BaseAlert
               v-if="servizio.salute"
-              :tono="servizio.salute.media && servizio.salute.content ? 'successo' : 'pericolo'"
+              :tono="servizio.salute.media ? 'successo' : 'pericolo'"
             >
               {{
-                servizio.salute.media && servizio.salute.content
+                servizio.salute.media
                   ? t('settings.services.healthy')
                   : t('settings.services.unhealthy')
               }}
