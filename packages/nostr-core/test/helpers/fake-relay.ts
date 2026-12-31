@@ -19,6 +19,10 @@ export type ModoRelay =
   | { tipo: 'rifiuta'; messaggio: string }
   /** Never answers the EVENT: it mimics a relay that accepts the connection and falls silent. */
   | { tipo: 'muto' }
+  /** Sends the events it has, after `dopo` ms, but no EOSE when `eose` is false. */
+  | { tipo: 'lento'; dopo: number; eose?: boolean }
+  /** Closes every request with a reason, as a relay that must not be read. */
+  | { tipo: 'chiude'; messaggio: string }
 
 export interface RelayFinto {
   url: string
@@ -89,6 +93,17 @@ export async function avviaRelayFinto(modo: ModoRelay = { tipo: 'accetta' }): Pr
         const trovati = eventi
           .filter((e) => filtri.some((f) => corrisponde(e, f)))
           .sort((a, b) => b.created_at - a.created_at)
+        if (modo.tipo === 'chiude') {
+          ws.send(JSON.stringify(['CLOSED', id, modo.messaggio]))
+          return
+        }
+        if (modo.tipo === 'lento') {
+          setTimeout(() => {
+            for (const e of trovati) ws.send(JSON.stringify(['EVENT', id, e]))
+            if (modo.eose !== false) ws.send(JSON.stringify(['EOSE', id]))
+          }, modo.dopo)
+          return
+        }
         for (const e of trovati) ws.send(JSON.stringify(['EVENT', id, e]))
         ws.send(JSON.stringify(['EOSE', id]))
         // Registered **after** the EOSE: the subscription stays open and will

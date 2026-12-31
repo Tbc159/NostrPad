@@ -31,6 +31,42 @@ every page («NostrPad v0.1.0 · <commit>»).
 
 ---
 
+## 2026-12-31 — A card for every episode, no feed over a site nobody could read
+
+### Added
+
+- **Every episode in _Podcast → Episodes_ opens its own card**, where its
+  title, description, notes, number, season, type, date, image and audio file
+  can be changed. Saving publishes the episode again with the same GUID, in one
+  version and one signature whatever was changed, and asks for the deletion of
+  the old one (NIP-09). Transcripts, chapters, people, value and other clients'
+  tags are kept. If a newer version turns up while the card is open, saving
+  waits for it to be loaded.
+- **An audio file has a name**, which can be changed: on Blossom its address is
+  its hash, which says nothing. It is a fifth element of the `audio` tag, ours
+  like the size, filled with the file's name on upload, import and copy. The
+  address does not change with it.
+
+### Changed
+
+- **«Replace the audio» and the image moved from the list to the card.** The
+  copy of all the files to Blossom stays in the list.
+
+### Fixed
+
+- **«Your key has no site yet» is said only when it is certain.** The same
+  message appeared when the relays had not answered in time, and publishing the
+  feed then would have replaced the key's whole site with one holding the feed
+  alone. Each relay is now asked on its own, and only one that answers to the
+  end counts. If the gateway's relay does not answer, publishing is blocked; if
+  another one does not, the relays are named and going on takes a
+  confirmation. The same check runs again right before signing, and a site that
+  turned up since «Prepare» stops the publication.
+- **A slow relay no longer empties a reading**: at the deadline what had
+  arrived from the others was thrown away too.
+
+---
+
 ## 2026-12-31 — Files verified on their way to Blossom, the addresses of a build
 
 ### Added

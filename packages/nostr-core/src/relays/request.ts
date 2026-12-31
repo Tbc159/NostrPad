@@ -1,10 +1,10 @@
-import { catchError, defaultIfEmpty, lastValueFrom, of, timeout, toArray } from 'rxjs'
+import { EMPTY, catchError, lastValueFrom, takeUntil, takeWhile, timer, toArray } from 'rxjs'
 import type { RelayPool } from 'applesauce-relay'
 
 import { classifyKind } from '../kinds/classify.js'
 import { addressOf } from '../kinds/tags.js'
 import type { NostrEvent } from '../kinds/types.js'
-import { mergeRelayLists } from './pool.js'
+import { mergeRelayLists, normalizeRelayUrl } from './pool.js'
 
 /**
  * Reading events from the relays.
@@ -52,17 +52,16 @@ export async function requestEvents(
 
   const limite = opzioni.timeoutMs ?? TIMEOUT_PREDEFINITO
 
-  const eventi = await lastValueFrom(
+  return lastValueFrom(
     pool.request(sorgenti, filtri as never, { timeout: limite }).pipe(
-      toArray(),
-      timeout({ first: limite, with: () => of([] as NostrEvent[]) }),
+      // Both before `toArray`: at the deadline, or on an error, what has
+      // arrived is kept instead of being thrown away with the rest.
+      takeUntil(timer(limite)),
       // A relay that closes badly must not make reading from the others fail.
-      catchError(() => of([] as NostrEvent[])),
-      defaultIfEmpty([] as NostrEvent[]),
+      catchError(() => EMPTY),
+      toArray(),
     ),
   )
-
-  return eventi
 }
 
 /** Newest to oldest, with the id as a deterministic tie-break. */
@@ -147,6 +146,90 @@ export async function loadReplaceable(
 
   const trovati = ultimaVersione(await requestEvents(pool, relays, filtro, opzioni))
   return ordinaPerData(trovati)[0] ?? null
+}
+
+/** One replaceable event, and which relays had their say about it. */
+export interface CheckedRead {
+  event: NostrEvent | null
+  /** The relays that answered to the end (EOSE), with or without the event. */
+  answered: string[]
+  /** The ones that did not: unreachable, too slow, or refusing to be read. */
+  silent: string[]
+}
+
+/**
+ * Like `loadReplaceable`, but telling «it is not there» from «nobody said».
+ *
+ * `null` from `loadReplaceable` means both, which is fine for showing
+ * something and dangerous for replacing it: whoever builds a new version on
+ * «there is none» erases the one a slow relay was holding. Each relay is
+ * asked on its own, and only an EOSE counts as an answer.
+ */
+export async function readReplaceable(
+  pool: RelayPool,
+  relays: readonly string[],
+  coordinate: { kind: number; pubkey: string },
+  options: OpzioniLettura = {},
+): Promise<CheckedRead> {
+  const limit = options.timeoutMs ?? TIMEOUT_PREDEFINITO
+  const filter = { kinds: [coordinate.kind], authors: [coordinate.pubkey], limit: 20 }
+  const events: NostrEvent[] = []
+  const answered: string[] = []
+  const silent: string[] = []
+
+  await Promise.all(
+    mergeRelayLists(relays).map(
+      (url) =>
+        new Promise<void>((resolve) => {
+          let eose = false
+          pool
+            .relay(url)
+            .req(filter as never, { reconnect: true })
+            .pipe(
+              takeUntil(timer(limit)),
+              takeWhile((m) => m.type !== 'EOSE', true),
+            )
+            .subscribe({
+              next: (m) => {
+                if (m.type === 'EVENT') events.push(m.event as NostrEvent)
+                else if (m.type === 'EOSE') eose = true
+              },
+              error: () => {
+                silent.push(url)
+                resolve()
+              },
+              complete: () => {
+                ;(eose ? answered : silent).push(url)
+                resolve()
+              },
+            })
+        }),
+    ),
+  )
+  return { event: ordinaPerData(ultimaVersione(events))[0] ?? null, answered, silent }
+}
+
+/**
+ * What a checked read allows whoever is about to replace the event:
+ *
+ *   - `exists`: build on it;
+ *   - `none`: every relay answered, and there is none;
+ *   - `unsure`: none found, but some relay did not answer. Only a person who
+ *     knows there is none can go on;
+ *   - `unknown`: nobody answered, or the relay that counts did not. Whatever
+ *     was found elsewhere may be an old version.
+ *
+ * @param reference the relay that must have answered — for a site, the
+ *                  gateway's own, where every publication goes.
+ */
+export type Certainty = 'exists' | 'none' | 'unsure' | 'unknown'
+
+export function certaintyOf(read: CheckedRead, reference?: string | null): Certainty {
+  const isReference = (url: string): boolean =>
+    !!reference && normalizeRelayUrl(url) === normalizeRelayUrl(reference)
+  if (read.answered.length === 0 || read.silent.some(isReference)) return 'unknown'
+  if (read.event) return 'exists'
+  return read.silent.length ? 'unsure' : 'none'
 }
 
 /** Loads an event from its id. It works for any kind, regular ones included. */

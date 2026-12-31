@@ -46,6 +46,11 @@ Podcast → Feed (`MediaFeedNsite`, with `useNsiteFeed`):
    (an import saves it in the episode); builds the feed with
    `buildPodcastFeed`; compares its sha256 with what the manifest serves at
    the chosen path. Nothing is signed.
+   **The manifest is read relay by relay** (`readReplaceable`), and only an
+   EOSE counts as an answer: a site nobody could read is not a site that does
+   not exist, and a manifest built on that mistake would erase it. The
+   gateway's relay silent → publishing is blocked; another one silent and no
+   site found → the user must confirm there is none.
 3. **Compare with the published feed.** The feed the site serves now is read
    from Blossom. Every episode it lists (by GUID) must be in the new one,
    or publishing is blocked: public relays do not always keep podcast
@@ -54,7 +59,8 @@ Podcast → Feed (`MediaFeedNsite`, with `useNsiteFeed`):
    events to the write relays, or **restore from the published feed** — a new
    kind 54 per missing episode with the same GUID, date and file.
 4. **Upload and sign** puts the XML on the Blossom servers (primary + mirrors),
-   checks the hash the server returns, re-reads the manifest, and signs a new
+   checks the hash the server returns, re-reads the manifest with the same rule,
+   and signs a new
    15128 that changes only that path — every other path and tag of the
    key's site is kept. It goes to the write relays and to the gateway's relay
    (`NUXT_PUBLIC_NSITE_RELAY`). After the first publication the card gets its
